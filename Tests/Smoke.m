@@ -54,7 +54,14 @@ static void Run(UIViewController *menu) {
     UIButton *up=arrows[0],*down=arrows[1],*left=arrows[2],*right=arrows[3];
     Require(up.center.y<down.center.y && left.center.x<right.center.x,@"DPad geometry wrong");
     Require(![pad pointInside:CGPointMake(pad.bounds.size.width/2,pad.bounds.size.height/2) withEvent:nil],@"DPad center intercepts touches");
-    // Simulator validates layout and lifecycle only; private input transport needs a real device.
+    Require(pad.multipleTouchEnabled && !up.exclusiveTouch && !left.exclusiveTouch,@"DPad blocks simultaneous fingers");
+    NSArray *sessions=[pad valueForKey:@"dragSessions"];
+    Require(sessions.count==4 && sessions[0]!=sessions[2],@"DPad shared drag sessions");
+    [up sendActionsForControlEvents:UIControlEventTouchDown];
+    [left sendActionsForControlEvents:UIControlEventTouchDown];
+    NSIndexSet *pressed=[pad valueForKey:@"pressedDirections"];
+    Require(pressed.count==2 && [pressed containsIndex:0] && [pressed containsIndex:2],@"DPad did not retain both directions");
+    // Simulator validates layout, simultaneous button state and lifecycle; private input transport needs a real device.
     Press(button(@"DPad"));
     Require(!pad.superview,@"DPad teardown failed");
     for (NSString *name in @[@"Chrono",@"Floating Clock",@"Floating Stopwatch",@"PiP Float",@"IOSTimer",@"FPS Counter",@"LiveSplit"]) {
@@ -78,10 +85,18 @@ static void Run(UIViewController *menu) {
             for (UIView *v in live.subviews) Require(![v isKindOfClass:UIButton.class],@"Unexpected LiveSplit controls");
             ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"toggleRun"));
             Require([[live valueForKey:@"state"] integerValue]==1,@"LiveSplit failed to start");
+            Press(button(@"AutoBoost"));
+            Require([button(@"AutoBoost").accessibilityValue containsString:@"Ativo"] && [button(@"LiveSplit").accessibilityValue containsString:@"Ativo"],@"AutoBoost disabled timer");
+            Require([[live valueForKey:@"state"] integerValue]==1 && [live valueForKey:@"link"]!=nil,@"AutoBoost interrupted timer");
+            Press(button(@"AutoBoost"));
             ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"toggleRun"));
             Require([[live valueForKey:@"state"] integerValue]==2,@"LiveSplit failed to pause");
             ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"resetRun"));
             Require([[live valueForKey:@"state"] integerValue]==0,@"LiveSplit failed to reset");
+            ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"onTap"));
+            Require([[live valueForKey:@"state"] integerValue]==1,@"LiveSplit single tap delayed");
+            ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"onTap"));
+            Require([[live valueForKey:@"state"] integerValue]==0,@"LiveSplit double tap reset failed");
         }
         Press(button(name));
     }

@@ -691,7 +691,7 @@ __attribute__((objc_runtime_name("VT14V1_P14LiveView")))
 @property(nonatomic,strong) UILabel *label;
 @property(nonatomic,strong) CADisplayLink *link;
 @property(nonatomic) P14LiveState state;
-@property(nonatomic) double startTime, accumulated;
+@property(nonatomic) double startTime, accumulated, lastTap;
 @end
 @implementation P14LiveView
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -702,11 +702,8 @@ __attribute__((objc_runtime_name("VT14V1_P14LiveView")))
     P14Gradient(self,0x232323,0x090909);
     _label=P14Label(self,CGRectInset(self.bounds,7,0),[UIFont boldSystemFontOfSize:32],NSTextAlignmentRight);
     _label.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
-    UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleRun)];
-    UITapGestureRecognizer *reset=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(resetRun)];
-    reset.numberOfTapsRequired=2;
-    [tap requireGestureRecognizerToFail:reset];
-    [self addGestureRecognizer:tap]; [self addGestureRecognizer:reset];
+    UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onTap)];
+    [self addGestureRecognizer:tap];
     [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
     self.accessibilityLabel=@"LiveSplit. Toque para iniciar ou pausar; dois toques para zerar.";
     [self resetRun];
@@ -714,14 +711,19 @@ __attribute__((objc_runtime_name("VT14V1_P14LiveView")))
 }
 - (double)elapsed { return self.accumulated+(self.state==P14LiveStateRunning ? CACurrentMediaTime()-self.startTime : 0); }
 - (void)invalidate { [self.link invalidate]; self.link=nil; }
-- (void)resetRun { [self invalidate]; self.state=P14LiveStateReset; self.accumulated=0; [self drawTime:nil]; }
+- (void)resetRun { [self invalidate]; self.state=P14LiveStateReset; self.accumulated=0; self.lastTap=0; [self drawTime:nil]; }
+- (void)onTap {
+    CFTimeInterval now=CACurrentMediaTime();
+    if (self.lastTap>0 && now-self.lastTap<=0.28) { [self resetRun]; return; }
+    self.lastTap=now; [self toggleRun];
+}
 - (void)toggleRun {
     if (self.state==P14LiveStateRunning) {
         self.accumulated=self.elapsed; self.state=P14LiveStatePaused; [self invalidate];
     } else {
         self.startTime=CACurrentMediaTime(); self.state=P14LiveStateRunning;
         self.link=[CADisplayLink displayLinkWithTarget:self selector:@selector(drawTime:)];
-        self.link.preferredFramesPerSecond=30;
+        self.link.preferredFramesPerSecond=60;
         [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     }
     [self drawTime:nil];
@@ -2890,7 +2892,7 @@ static void P14StopwatchStop(void) {
 static P14Window *gAutoBoostWindow;
 static UIButton *gAutoBoostButton;
 static BOOL gAutoBoostBusy = NO;
-static BOOL gDPadTouchActive = NO;
+static NSUInteger gDPadTouchCount = 0;
 static NSUInteger gAutoBoostSequence = 0;
 
 // In-process UIKit events only. Optional IOKit digitizer metadata; never dispatch
@@ -2912,43 +2914,73 @@ static SEL P14BoostSetter(id object,NSString *a,NSString *b) {
     sel=NSSelectorFromString(b);
     return [object respondsToSelector:sel]?sel:NULL;
 }
+// Keep all active synthetic contacts in the same event, with unchanged fingers stationary.
+// Registry is main-thread confined. Real touch transport remains private/OS-dependent.
+static NSMutableDictionary<NSNumber *, UITouch *> *P14InputContacts(void) {
+    static NSMutableDictionary *contacts; static dispatch_once_t once;
+    dispatch_once(&once, ^{ contacts=[NSMutableDictionary dictionary]; });
+    return contacts;
+}
 static BOOL P14BoostDeliver(UITouch *touch,UITouchPhase phase,CGPoint local,uint32_t identity) {
     UIApplication *app=UIApplication.sharedApplication;
+    if (!NSThread.isMainThread || !touch) return NO;
     SEL eventSel=NSSelectorFromString(@"_touchesEvent");
     SEL clearSel=NSSelectorFromString(@"_clearTouches");
     SEL addSel=NSSelectorFromString(@"_addTouch:forDelayedDelivery:");
     SEL phaseSel=P14BoostSetter(touch,@"_setPhase:",@"setPhase:");
     SEL timeSel=P14BoostSetter(touch,@"_setTimestamp:",@"setTimestamp:");
-    if(!phaseSel || ![app respondsToSelector:eventSel]) return NO;
-    CFTypeRef hid=NULL; id event=nil;
+    NSMutableDictionary *contacts=P14InputContacts();
+    NSNumber *key=@(identity);
+    BOOL terminal=phase==UITouchPhaseEnded || phase==UITouchPhaseCancelled;
+    if (!phaseSel || ![app respondsToSelector:eventSel]) {
+        if (terminal) [contacts removeObjectForKey:key];
+        return NO;
+    }
+    if (phase!=UITouchPhaseBegan && contacts[key]!=touch) return NO;
+    CFTypeRef hid=NULL; id event=nil; BOOL delivered=NO;
     @try {
         event=((id(*)(id,SEL))objc_msgSend)(app,eventSel);
         if(!event || ![event respondsToSelector:clearSel] || ![event respondsToSelector:addSel]) return NO;
+        if (phase==UITouchPhaseBegan) contacts[key]=touch;
+        NSTimeInterval stamp=NSProcessInfo.processInfo.systemUptime;
+        for (NSNumber *otherKey in contacts.allKeys) {
+            UITouch *other=contacts[otherKey];
+            if (other==touch || other.window!=touch.window) continue;
+            SEL otherPhase=P14BoostSetter(other,@"_setPhase:",@"setPhase:");
+            SEL otherTime=P14BoostSetter(other,@"_setTimestamp:",@"setTimestamp:");
+            if (otherPhase) ((void(*)(id,SEL,NSInteger))objc_msgSend)(other,otherPhase,UITouchPhaseStationary);
+            if (otherTime) ((void(*)(id,SEL,double))objc_msgSend)(other,otherTime,stamp);
+        }
         ((void(*)(id,SEL,NSInteger))objc_msgSend)(touch,phaseSel,phase);
-        if(timeSel) ((void(*)(id,SEL,double))objc_msgSend)(touch,timeSel,NSProcessInfo.processInfo.systemUptime);
+        if(timeSel) ((void(*)(id,SEL,double))objc_msgSend)(touch,timeSel,stamp);
         P14FingerEventFn create=P14FingerEvent();
-        BOOL down=phase==UITouchPhaseBegan || phase==UITouchPhaseMoved || phase==UITouchPhaseStationary;
+        BOOL down=!terminal;
         uint32_t mask=phase==UITouchPhaseMoved ? 7 : 3;
-        if(create) hid=create(kCFAllocatorDefault,mach_absolute_time(),0,identity,mask,local.x,local.y,0,0,0,down,down,0);
+        if(create) hid=create(kCFAllocatorDefault,mach_absolute_time(),identity,identity,mask,local.x,local.y,0,0,0,down,down,0);
         if(hid) {
             SEL setTouchHID=P14BoostSetter(touch,@"_setHidEvent:",@"_setHIDEvent:");
-            SEL setEventHID=P14BoostSetter(event,@"_setHIDEvent:",@"_setHidEvent:");
             if(setTouchHID) ((void(*)(id,SEL,CFTypeRef))objc_msgSend)(touch,setTouchHID,hid);
-            if(setEventHID) ((void(*)(id,SEL,CFTypeRef))objc_msgSend)(event,setEventHID,hid);
+            // A single-finger HID envelope must not replace a multi-contact UIKit event.
+            SEL setEventHID=P14BoostSetter(event,@"_setHIDEvent:",@"_setHidEvent:");
+            if(setEventHID && contacts.count==1) ((void(*)(id,SEL,CFTypeRef))objc_msgSend)(event,setEventHID,hid);
         }
         ((void(*)(id,SEL))objc_msgSend)(event,clearSel);
-        ((void(*)(id,SEL,id,BOOL))objc_msgSend)(event,addSel,touch,NO);
-        [app sendEvent:event];
+        for (NSNumber *otherKey in contacts.allKeys) {
+            UITouch *other=contacts[otherKey];
+            if (other.window==touch.window) ((void(*)(id,SEL,id,BOOL))objc_msgSend)(event,addSel,other,NO);
+        }
+        [app sendEvent:event]; delivered=YES;
         return YES;
     } @catch(NSException *e) {
-        NSLog(@"[P14Menu AutoBoost] UIKit rejected touch: %@",e.reason);
+        NSLog(@"[P14Menu Input] UIKit rejected touch: %@",e.reason);
         return NO;
     } @finally {
+        if (terminal || (phase==UITouchPhaseBegan && !delivered)) [contacts removeObjectForKey:key];
         if(event && [event respondsToSelector:clearSel]) ((void(*)(id,SEL))objc_msgSend)(event,clearSel);
         if(hid) CFRelease(hid);
     }
 }
-static BOOL P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint32_t identity) {
+static void P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint32_t identity, void (^completion)(BOOL)) {
     UIWindowScene *scene=gAutoBoostWindow.windowScene;
     UIWindow *target=nil;
     for(UIWindow *candidate in scene.windows) {
@@ -2956,17 +2988,22 @@ static BOOL P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint
         if(!target || candidate.isKeyWindow) target=candidate;
         if(candidate.isKeyWindow) break;
     }
-    if(!target) return NO;
+    if(!target) { completion(NO); return; }
     CGPoint local=[target convertPoint:pointInScreen fromWindow:gAutoBoostWindow];
+    CGRect safe=UIEdgeInsetsInsetRect(target.bounds,target.safeAreaInsets);
+    if(safe.size.width>16 && safe.size.height>16) {
+        local.x=MAX(CGRectGetMinX(safe)+8,MIN(local.x,CGRectGetMaxX(safe)-8));
+        local.y=MAX(CGRectGetMinY(safe)+8,MIN(local.y,CGRectGetMaxY(safe)-8));
+    }
     UIView *hit=[target hitTest:local withEvent:nil];
-    if(!hit) return NO;
+    if(!hit) { completion(NO); return; }
     // Public target/action path for actual UIKit controls.
     for(UIView *v=hit;v && v!=target;v=v.superview) {
         if([v isKindOfClass:UIControl.class]) {
             UIControl *control=(UIControl *)v;
-            if(!control.enabled) return NO;
+            if(!control.enabled) { completion(NO); return; }
             [control sendActionsForControlEvents:UIControlEventTouchUpInside];
-            return YES;
+            completion(YES); return;
         }
     }
     @try {
@@ -2974,19 +3011,21 @@ static BOOL P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint
         SEL win=P14BoostSetter(touch,@"_setWindow:",@"setWindow:");
         SEL view=P14BoostSetter(touch,@"_setView:",@"setView:");
         SEL location=NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
-        if(!win || !view || ![touch respondsToSelector:location]) return NO;
+        if(!win || !view || ![touch respondsToSelector:location]) { completion(NO); return; }
         ((void(*)(id,SEL,id))objc_msgSend)(touch,win,target);
         ((void(*)(id,SEL,id))objc_msgSend)(touch,view,hit);
         ((void(*)(id,SEL,CGPoint,BOOL))objc_msgSend)(touch,location,local,YES);
         SEL count=P14BoostSetter(touch,@"_setTapCount:",@"setTapCount:");
         if(count) ((void(*)(id,SEL,NSUInteger))objc_msgSend)(touch,count,1);
-        if(!P14BoostDeliver(touch,UITouchPhaseBegan,local,identity)) return NO;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,12*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-            P14BoostDeliver(touch,sequence==gAutoBoostSequence?UITouchPhaseEnded:UITouchPhaseCancelled,local,identity);
+        if(!P14BoostDeliver(touch,UITouchPhaseBegan,local,identity)) { completion(NO); return; }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,24*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            BOOL current=sequence==gAutoBoostSequence;
+            BOOL delivered=P14BoostDeliver(touch,current?UITouchPhaseEnded:UITouchPhaseCancelled,local,identity);
+            completion(current && delivered);
         });
-        return YES;
+        return;
     } @catch(NSException *e) {
-        NSLog(@"[P14Menu AutoBoost] %@",e.reason); return NO;
+        NSLog(@"[P14Menu AutoBoost] %@",e.reason); completion(NO);
     }
 }
 
@@ -3001,40 +3040,43 @@ __attribute__((objc_runtime_name("VT14V1_P14AutoBoostAction")))
 - (void)run { P14AutoBoostTapButton(); }
 @end
 
-static void P14AutoBoostTapButton(void) {
-    if (gAutoBoostBusy || gDPadTouchActive || !gAutoBoostWindow) return;
-    gAutoBoostBusy = YES;
-    NSUInteger sequence = ++gAutoBoostSequence;
-
-    // Desoculta o jogo por baixo do botão e toca em três pontos dentro da
-    // região solicitada: X 4–45% da largura, Y 84–97% da altura.
+static void P14AutoBoostStep(NSUInteger sequence,NSUInteger index,NSUInteger completed) {
+    if(sequence!=gAutoBoostSequence || !gAutoBoostWindow) return;
+    if(index>=3) {
+        gAutoBoostWindow.userInteractionEnabled=YES;
+        [gAutoBoostButton setTitle:completed==3?@"3/3": [NSString stringWithFormat:@"%lu/3",(unsigned long)completed] forState:UIControlStateNormal];
+        NSLog(@"[P14Menu AutoBoost] completed %lu/3 touch pairs (not game acknowledgement)",(unsigned long)completed);
+        gAutoBoostBusy=NO;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,600*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if(sequence==gAutoBoostSequence && !gAutoBoostBusy) [gAutoBoostButton setTitle:@"BOOST" forState:UIControlStateNormal];
+        });
+        return;
+    }
     CGRect bounds=gAutoBoostWindow.bounds;
+    CGFloat xs[]={0.08,0.245,0.45};
+    CGFloat ys[]={0.90,0.905,0.90};
+    CGPoint point=CGPointMake(CGRectGetMinX(bounds)+CGRectGetWidth(bounds)*xs[index],CGRectGetMinY(bounds)+CGRectGetHeight(bounds)*ys[index]);
+    CFTimeInterval started=CACurrentMediaTime();
+    // Each begin/end pair finishes before the next begins. Normal start spacing is 40 ms.
+    P14AutoBoostSendTap(point,sequence,(uint32_t)(index+1),^(BOOL ok){
+        if(sequence!=gAutoBoostSequence || !gAutoBoostWindow) return;
+        NSUInteger total=completed+(ok?1:0);
+        NSLog(@"[P14Menu AutoBoost] tap %lu/3 complete=%d",(unsigned long)index+1,ok);
+        if(index==2) { P14AutoBoostStep(sequence,3,total); return; }
+        CFTimeInterval remaining=MAX(0,0.040-(CACurrentMediaTime()-started));
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(remaining*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            P14AutoBoostStep(sequence,index+1,total);
+        });
+    });
+}
+static void P14AutoBoostTapButton(void) {
+    if (gAutoBoostBusy || !gAutoBoostWindow) return;
+    gAutoBoostBusy=YES;
+    NSUInteger sequence=++gAutoBoostSequence;
     gAutoBoostWindow.userInteractionEnabled=NO;
     [gAutoBoostButton setTitle:@"•••" forState:UIControlStateNormal];
-    __block NSUInteger dispatched=0;
-
-    CGFloat xs[] = { 0.04, 0.245, 0.45 };
-    CGFloat ys[] = { 0.90, 0.905, 0.90 };
-    for (NSUInteger i = 0; i < 3; i++) {
-        CGPoint p = CGPointMake(CGRectGetMinX(bounds) + CGRectGetWidth(bounds) * xs[i],
-                                CGRectGetMinY(bounds) + CGRectGetHeight(bounds) * ys[i]);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.040 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            if (sequence != gAutoBoostSequence || !gAutoBoostWindow) return;
-            if(P14AutoBoostSendTap(p,sequence,(uint32_t)(i+1))) dispatched++;
-            if (i == 2) {
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.025 * NSEC_PER_SEC)),
-                               dispatch_get_main_queue(), ^{
-                    if (sequence != gAutoBoostSequence) return;
-                    if (gAutoBoostWindow) gAutoBoostWindow.userInteractionEnabled=YES;
-                    [gAutoBoostButton setTitle:dispatched==3?@"BOOST":@"SEM ENVIO" forState:UIControlStateNormal];
-                    NSLog(@"[P14Menu AutoBoost] dispatched %lu/3 (not confirmation of game input)",(unsigned long)dispatched);
-                    gAutoBoostBusy = NO;
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,600*NSEC_PER_MSEC),dispatch_get_main_queue(),^{ if(sequence==gAutoBoostSequence && !gAutoBoostBusy) [gAutoBoostButton setTitle:@"BOOST" forState:UIControlStateNormal]; });
-                });
-            }
-        });
-    }
+    // Do not mutate UIApplication's event during the physical button event.
+    dispatch_async(dispatch_get_main_queue(),^{ P14AutoBoostStep(sequence,0,0); });
 }
 
 static void P14AutoBoostStart(void) {
@@ -3138,12 +3180,16 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadDrag")))
 @implementation P14DPadDrag
 - (BOOL)begin:(P14DPadDirection)direction overlay:(UIWindow *)overlay {
     [self cancel];
-    if (gAutoBoostBusy || gDPadTouchActive) return NO;
+
     UIWindow *target=P14DPadTargetWindow(overlay);
     if (!target) return NO;
     CGRect safe=UIEdgeInsetsInsetRect(target.bounds,target.safeAreaInsets);
     if (safe.size.width<100 || safe.size.height<100) return NO;
-    self.origin=CGPointMake(CGRectGetMidX(safe),CGRectGetMidY(safe));
+    // Separate contact origins prevent overlapping fingers at the same coordinates.
+    CGFloat offset=MIN(24,MIN(safe.size.width,safe.size.height)*0.08);
+    CGFloat ox=direction==P14DPadUp?-offset:(direction==P14DPadDown?offset:0);
+    CGFloat oy=direction==P14DPadLeft?-offset:(direction==P14DPadRight?offset:0);
+    self.origin=CGPointMake(CGRectGetMidX(safe)+ox,CGRectGetMidY(safe)+oy);
     self.point=self.origin;
     switch(direction) {
         case P14DPadUp: self.direction=CGVectorMake(0,-1); break;
@@ -3172,9 +3218,9 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadDrag")))
         if(count) ((void(*)(id,SEL,NSUInteger))objc_msgSend)(touch,count,1);
         self.target=target;
         self.touch=touch;
-        gDPadTouchActive=YES;
+        ++gDPadTouchCount;
         if (!P14BoostDeliver(touch,UITouchPhaseBegan,self.origin,self.identity)) {
-            self.touch=nil; self.target=nil; gDPadTouchActive=NO;
+            self.touch=nil; self.target=nil; if(gDPadTouchCount) --gDPadTouchCount;
             return NO;
         }
         self.link=[CADisplayLink displayLinkWithTarget:self selector:@selector(step:)];
@@ -3226,7 +3272,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadDrag")))
     if (!touch) return;
     self.touch=nil; self.target=nil;
     BOOL sent=P14BoostDeliver(touch,phase,self.point,self.identity);
-    gDPadTouchActive=NO;
+    if(gDPadTouchCount) --gDPadTouchCount;
     NSLog(@"[P14Menu DPad] %@ id=%u distance=%.1f sent=%d",phase==UITouchPhaseEnded?@"ended":@"cancelled",self.identity,self.distance,sent);
 }
 - (void)cancel { [self finish:UITouchPhaseCancelled]; }
@@ -3236,9 +3282,9 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
 @interface P14DPadOverlay : UIView
 @property(nonatomic,strong) NSArray<UIButton *> *arrows;
 @property(nonatomic,strong) UIButton *moveButton,*resizeButton;
-@property(nonatomic,strong) P14DPadDrag *dragSession;
-@property(nonatomic,weak) UIButton *pressed;
-@property(nonatomic) NSUInteger request;
+@property(nonatomic,strong) NSArray<P14DPadDrag *> *dragSessions;
+@property(nonatomic,strong) NSMutableIndexSet *pressedDirections;
+@property(nonatomic,strong) NSMutableArray<NSNumber *> *requestTokens;
 @property(nonatomic) CGFloat resizeStart;
 - (void)clamp;
 - (void)cancelDrag;
@@ -3255,14 +3301,16 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
     b.tintColor=UIColor.whiteColor;
     [b setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
     b.accessibilityLabel=label;
-    b.exclusiveTouch=YES;
+    b.exclusiveTouch=NO;
     return b;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if(!(self=[super initWithFrame:frame])) return nil;
     self.backgroundColor=UIColor.clearColor;
-    self.multipleTouchEnabled=NO;
-    self.dragSession=[P14DPadDrag new];
+    self.multipleTouchEnabled=YES;
+    self.dragSessions=@[[P14DPadDrag new],[P14DPadDrag new],[P14DPadDrag new],[P14DPadDrag new]];
+    self.pressedDirections=[NSMutableIndexSet indexSet];
+    self.requestTokens=[@[@0,@0,@0,@0] mutableCopy];
     NSMutableArray *buttons=[NSMutableArray array];
     NSArray *icons=@[@"arrow.up",@"arrow.down",@"arrow.left",@"arrow.right"];
     NSArray *labels=@[@"Arrastar para cima",@"Arrastar para baixo",@"Arrastar para a esquerda",@"Arrastar para a direita"];
@@ -3310,37 +3358,52 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
     for(UIView *v in self.subviews) if(!v.hidden && v.userInteractionEnabled && CGRectContainsPoint(v.frame,p)) return YES;
     return NO;
 }
+- (NSUInteger)nextToken:(NSUInteger)i {
+    NSUInteger token=self.requestTokens[i].unsignedIntegerValue+1;
+    self.requestTokens[i]=@(token); return token;
+}
+- (void)restoreButton:(NSUInteger)i {
+    UIButton *button=self.arrows[i];
+    button.backgroundColor=[UIColor colorWithRed:0.12 green:0.08 blue:0.09 alpha:0.90];
+    [self.pressedDirections removeIndex:i];
+}
 - (void)pressDown:(UIButton *)button {
-    [self cancelDrag];
-    self.pressed=button;
+    NSUInteger i=(NSUInteger)button.tag;
+    if(i>=self.dragSessions.count || [self.pressedDirections containsIndex:i]) return;
+    [self.pressedDirections addIndex:i];
     button.backgroundColor=[UIColor colorWithWhite:0.38 alpha:0.92];
-    NSUInteger token=++self.request;
-    // Start outside the original hardware event dispatch.
+    NSUInteger token=[self nextToken:i];
     dispatch_async(dispatch_get_main_queue(),^{
-        if(token!=self.request || self.pressed!=button || !self.window) return;
-        if (![self.dragSession begin:(P14DPadDirection)button.tag overlay:self.window]) {
+        if(token!=self.requestTokens[i].unsignedIntegerValue || ![self.pressedDirections containsIndex:i] || !self.window) return;
+        if (![self.dragSessions[i] begin:(P14DPadDirection)i overlay:self.window]) {
             button.backgroundColor=[UIColor colorWithRed:0.45 green:0.14 blue:0.16 alpha:0.92];
             button.accessibilityValue=@"Envio indisponível";
-            NSLog(@"[P14Menu DPad] no compatible in-app drag transport");
+            NSLog(@"[P14Menu DPad] direction %lu unavailable",(unsigned long)i);
         } else button.accessibilityValue=nil;
     });
 }
 - (void)pressUp:(UIButton *)button {
-    NSUInteger token=self.request;
+    NSUInteger i=(NSUInteger)button.tag;
+    if(i>=self.dragSessions.count) return;
+    NSUInteger token=self.requestTokens[i].unsignedIntegerValue;
     dispatch_async(dispatch_get_main_queue(),^{
-        if(token!=self.request || self.pressed!=button) return;
-        [self.dragSession releaseFinger]; [self restoreButton];
+        if(token!=self.requestTokens[i].unsignedIntegerValue || ![self.pressedDirections containsIndex:i]) return;
+        [self.dragSessions[i] releaseFinger]; [self restoreButton:i];
     });
 }
 - (void)pressCancel:(UIButton *)button {
-    if (self.pressed==button) [self cancelDrag];
-}
-- (void)restoreButton {
-    self.pressed.backgroundColor=[UIColor colorWithRed:0.12 green:0.08 blue:0.09 alpha:0.90];
-    self.pressed=nil;
+    NSUInteger i=(NSUInteger)button.tag;
+    if(i>=self.dragSessions.count) return;
+    NSUInteger token=[self nextToken:i];
+    [self restoreButton:i];
+    dispatch_async(dispatch_get_main_queue(),^{
+        if(token==self.requestTokens[i].unsignedIntegerValue) [self.dragSessions[i] cancel];
+    });
 }
 - (void)cancelDrag {
-    ++self.request; [self.dragSession cancel]; [self restoreButton];
+    for(NSUInteger i=0;i<self.dragSessions.count;i++) {
+        [self nextToken:i]; [self.dragSessions[i] cancel]; [self restoreButton:i];
+    }
 }
 - (void)interrupted:(NSNotification *)note { [self cancelDrag]; }
 - (void)clamp {
@@ -3633,7 +3696,7 @@ static P14Menu *gMenu;
     vtimer.startBlock = ^{ P14VTimerStart(); };
     vtimer.stopBlock = ^{ P14VTimerStop(); };
 
-    P14Module *autoBoost = P14MakeModule(@"AutoBoost", nil, YES, NO);
+    P14Module *autoBoost = P14MakeModule(@"AutoBoost", nil, NO, NO);
     autoBoost.startBlock = ^{ P14AutoBoostStart(); };
     autoBoost.stopBlock = ^{ P14AutoBoostStop(); };
 
@@ -4109,7 +4172,7 @@ static P14Menu *gMenu;
         if ([module.title isEqualToString:@"DPad"] && !gDPadOverlay.superview) {
             [self showToast:@"DPad precisa de uma janela ativa." duration:2]; return;
         }
-        if ((module.exclusive || [module.title isEqualToString:@"DPad"]) && self.panelVisible) [self tapIcon];
+        if ((module.exclusive || [module.title isEqualToString:@"DPad"] || [module.title isEqualToString:@"AutoBoost"]) && self.panelVisible) [self tapIcon];
         module.loaded = YES;
         module.active = YES;
         return;
