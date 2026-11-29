@@ -38,14 +38,15 @@
 
 #pragma mark - Configuração
 
-static NSString *const P14IconBase64 = @"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCACgAKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDM8W+Hpfhb4gg8X+Ggk2hXRBkjjbdGFb+DP9xuqnseD75/iGytvGXjHQbu0gWOz1Nd4uYlx5reZlt2f414BFez3Wm6dp1tNvjW58I6kWW5gcbvsDt94kD/AJZnq2Oh+cdDXmgtR8FvGS6PrQe88L6hMLizvM5a3kA+WQH1AO1wOGUhq09zmjVSu+np1X/AfUU4N6bNFfx7FH/wm13bq5Fu1vHHI6jOxj0/UD9a6vwNBHD4Ks0Dxx3ssk8luG7yDdj6425+gNcd4pVbnV/EcrzEhHVl2ng4UkEH8VNdX4bt3i0TwpGrZjMgllJXJDEOw57f4E1Oa0OZRUX5/dFs9fKa0lTbktE0vm2keeyWPiQ7jLfWkT87gkOTnv1rOtbbVrlftTa0yq80dqzRqCckMVH4Hj/gVeo6ZoT69q8sZkS3hDPLNM5GIk3defyrobm3+H3gizs7WTT1unmeSaN7hSzM68lucAnOMYGAOelfTZ7mNLCSp/vJaayV2+ztv+WvXsfBZLg62KU3yR10i+VJvdOyS1/K+nc8atfDV1JNcQtq96ojYHC8Btwznr65qPV/DC20du7Xd9NvuIomBcdGbBP1r1yLxB4M1KSYxweHomlQpDHu2OxzhNzow4HzE4HfHbJTVfBK6tZxHSJVsLwsuLe8xLbuw2kDzV5TJIAyGHI5645cNxVlda9FXUne19/ubvodNXJ80oTjNz00urWvtfVLr8jibe18tVVQdqgAfQVHAm7Wrvj/AFcESfmWb/Ci9/4S/RLuS01DwuBNH1WOcfmOeR71laXreo2V1fzahouoyGaYH9xGGEQCgbSe5FfYSzOlLkavb0e1j5WnlleHOm03/iV73V+v5mxcK0uq2cQHEayTn26KP/QjWpFCetZmh6jHrGoXdytrdQ7USJfOj24AySPrluntXQIn5VrSrqcXOOzf/AMK9KdOSpz3S/PX9RiREdqsxREkccU9I8n2q1FER0FROoEURrcaba3MFve3ggknYBEEbO7+4Cj9TgVZEQzkZx71h6/YXL6pp11HqVzZR7hDm2GHVifvFvT26da6RIyFy56dSa8mnVqe2qc700svv/rc7p8ns4qK11uNih3dqsrFh9ny/d3Y79afGmDinWsbPrk8bcqun+YoGOokGf0NVUq2Vy6FLndgjt/m6VftdPlvbhLeFcu5wPQe59q2tP8ACU86pJNKsStyVAywFaGnX3h/Q9VfTU1KJ9VCAPEW5XPPPYH2zXm18fFJqGrPUw2XTk1zKyPJ/BXi2TRZLaz1K6j1DStQGy0v/wDlndL/AM85P7sg9/8A9fS+M/Bum6jo40W9LSaDdkLYXLff02f+GInsuSdmeBkoeCK8Q0fUrrw7eGw1G0TVdMvyBNAPlS8H99CP9XOo5BHDYr2LwZrzHQ/7G1TfeJvntSlwObqCNsAn/bAIHPpXz2Oi8NPna0vr/n/n067H1WGft4+679v8jyddO1jStM1Twrq9uF1G0IFpP2vEHzbFJ6nYpK/Qr1FdXp3hL+2brQbM3V9CJLDZvtrsxrGVUNu47YZsn6Vs+N/B8viiwhsYtQm+3W587SLwtjzioz5ch/56AcZ7gA9Qc4174tXw98MhrOoWcthquqSyaekeza8YU7ZmQfwqzJ07YbBxWeIm1FOW2v5aHdhKn/LmP2mt+mquT399a+EPCYk02M6ha3d6IybvfNNPDHn5+h5LgtjsMD3rCl+I9xcXKy3llLeO8JhKzPGI1iMofZtfB5AwQc8cd6871DVPG2v2lt9lstQewEKmBFG2NUx8uB64+p5rk5TqEd8LW/juIJmYKEZDuyTjocZr5rFYaOMqe0qO7Xn9+x9LTo5fhnJVffTtaytZLZczun93c97h8eNcGG4ufC1nfPb2xt4kaGGfI+QqDtJKqGDHAHfI9K2dNutI1FNQufDd3Ppl1GjM0Lz7be4lZT8qoTmEDkcY5K8V4Jc+GNa05i6bX2d1ypFXNI8XXFteRpqnmu8fAkcZmjHfk/fX/ZP4YrzpZZBK9CVrdLtr5p/nur+lt5YDC1rxpNwb7/1b8D6q16yk1LwzEt/GBqem20RZwwffxhsN3HB69xXm+kR7oJpc4ElzM2fbeR/IVZ8MXup6roOt3VtqpiM1stvaSS/PEAu6UydMDOGBHJB69q5FLjxPZaNC0V7od3DNGAIkcGUeYeh4B3Zbrniv0nhnMqscIlXV2u3T8T8r4iyb9/ZSSezvfWza7f1Y6PRI2k09blh81y7z/gzEj/x3FaKxkVxtt4t1yFPs6aXpE4iUIPs94pAA44+fk8VoQ+Nb2NA914W1PjqYPmH8jX0VPNqPLbX7v8j56pk1dybi0/R/52OojQ5q3CMYGK5JfiPo8Bxe2eqWh774M4/PFdBofxI8BSxt9t1GRWyNoaJwR+K5p1cxo23/AAFTyrEt/D+K/Qs67AzaPPLGrebb7biMr1DIQf6GqOva28gsfsvlRLqSbgS+9FyQQMDBDZyBzjGc9BXW3PjXwtqWi3kWiajpzag1u8dukZCO7EYA+cAZ+tecaNpzeJvD8Vst7Dp81jKsqBzuyhyGCr0LfMPwrx6+L5m5x06f5GlbDvDtRl1O88LpLeXk6TjdEjsxcxupkY84w33AOBt5PGc4Iyv2xIvEgulYR7C0EQVyN69OcdifWr3hbSb/AEh721v5Xla4cXENwRy42BSCcfeBXp2FcVOZZIojKzSSbmLN3J8w5/nVYaTxFP4vJ/cz08FGMHzWPVvGur6rY+Br+70GWKK/jtvNSWUE7FHLsPVguSM8Zr5j0C0k1XUsXt/eSeaWYs1wy5Y8liQe9fSF8lxeeFBbQ4P2nT3QBjwSUK4z2FfLksHiHTSk0VxYwqFRmkjkR1jV14y3PPXI6g8da89K1Jpbs97D1YKrKLWx0GkxNca94bsCM7tQEhBHTA/+vXqek29tOttfksjM9yzZ+7Jvlcj8hivMfBTteeONOMg4tbeac+2B/wDWrtTc63pD6Sk/kTaHdWkalFUCW3kZc7yepG4gZ9+3fbNITqYiUIuzS/C2qHk1WGGowlNcyv8Aro/kP0DxDb6cYPDmptNJ9rxJHc+aMRu0hEQHdWGOH6E8VzH7TRn1PxjoXhpJ2cBY7YdAXZmCluOnc8VTunWLxjBfEFZLH7GY5MZBIUOUI6EHPT6elbnxYghuvir4T8RFW+zXMilGkUjBIOAQehyR1ryMzoTpYeFbpJN/NHXga0KuIlS6ppfJnN/GZ9Z8MaXY3Gi3lysZZo2jghXy7WFAqorZUks3zEkkAAAAdTT/AIdifxJodrfamVvjkfvJLPyxHKCSUGeGIGxt64+/jqK9CKs6GWYuV6E4JwPf2qK8mTSDbf6LO1rknMCgqueSce/t1r4F5hF0fZezXN3R97/Z0o1/aKq2v5ehynj/AMPxXfh64ha9SwQlXkmZQRtByQckYBOK8jh8FzanG7aNrljqUkY3eUknzflk4/SvcfF3h+Lx54buLSOZ4UnZWSVozuQqT1U4zXP+CfAcHgXw3rM+sXtncraMl/bTQ2irLCyMGfMh+bDKmzZkr87H69mAxcY0mnUtLtY4sdhantVJU7x6tO1jP+C2o6ig1/Sr6KYQWOn3NxJEwOEl8opg/XfjFdbrOkWFnLo8cFjDAxkG/Zkf6uPPr/exXPfDJN3gzxPresSJaya7eJbxOZdjPukEkgB9Bz+Fb91Z6S19K9tq1xcJaQ703X/mLuYnI5JyMBeP8K/Q8kpKOFm2tW3+R+fcR46pWx1Ntu0Uk/Pe1/vRj+EPAmn+I/D1peSRuZ21DZKVfG6AEBsDoCM5zUcHg3TpNNl1W2v7m1trQ3KXWGBYSI2I1Xp97I61H4f17X/DUGnQroc8sFlLLKxQMfOEgAIJAIGMAg+1ZP8AbkltoGpabLZ3Mc15epd72GFULztIPPWo1PJvRjBc0dba7rWy/XQ2da0nUfDmnu8PiiaW6t/KF1Z+YwMe8ZGMk7gOh4rDt9W1e7hnZUtbuO1QPIJbSJ9iZAz93OMkVoeKtc8O65FLqFvFctq120RfzOEtwq4YDB+bOBWt4S+INnpmlyWmoadaFbe18qNo0/eXJJ+4x6Y5JJ9quMpJaGclTdXlU7R+bHfDmGy1Lxfpd3JpljFKlvMQIItimRWO19o43DP6Vv6Hb2+m65cWmngTqkzyyTy/NsRTkderk4Gegzn0rG+GEqSeJNLMcIj3reYRMkIODgE+lX9PiTRta1GwW5MmZ2hV3xuYKck8e5NdFuaDPOzRycYPyOut9XitbzyxI6PBBJMxYnaxy2SPcKDx7j0rBuiDYRZmMqhmMTg4L5IOcH6Vp2VnHqWnWbGUI0Ujy8rksrSlWBPYlWNYYdNVlN6IJoktme1gjk4IwMMxA75GPoKnAKftuSm+t3+JjhK1VpRi9Op3UOtx6X4Rt181VldJURcEnjdnGOnbmvn/AFW+OqCNrholtoUijRUgWIPsQDO0ck9c5PPU+ldp4t8U2drpkmmxn7RcsGBCtgRKfUjv14FcPpOl3Gv3ZCSIgjAMkhxiNT02rXNmeKp0ItReurb7an6TlOVqX+04p8sdEl1dl/X9anW+FNGvtM8V60t7aywT2ukuFUjIbfkAqRwwORgjINeo2Hwo8Q6hrolv7+KLQWjjxFKM3CEAZROyjcoOT2OMVF8G9MjsYJ9evxPBHblrO2tZDmOA8PIyZ5C5IwvQHJHWuq8SePbDTpo4byeeW4uU8y10yxG65nT++f7i+5/OuGvmbc5Vk07rV9P+AYvLpUmsNJaxfrr8tzSudC8NaDbGBNEtEaTGZJIlLSEKFBLnknAA614h8R7Oy1C4fRlcwrcv51nIWP7i5GOMnoG4/ECvUtN8Vanf2LRar4M1OGzlO1gt5HdMin+JlHIx/s5xXg/xLu/+JvcaaZC8kEzKr9CcDAYehO5TXFh6yxEuWErourD2MW5KzRpeDviTELv+xdfdbLVYzs/efKk+OMqegPqvr0rt/KgJ327GAE5IicoD+HT9K8X8U6dB448Mz60iD+1NJby9QQDmROnmfiMH6iufl8X6zpGjpBY3d2LjARG3FlUevNeDjcpj7S1PRvp0PpsBjKlSh7SS5kuq38j6JnMPl/vrmeQg5ALgAH/gIGfxrzXx74gGssPCWit9oub51W7aPkRx5yEz/eJwT6Ae9ec6TceJfEu1bvVNQuhIcKvmNg/gK9o8FeErP4f2aalfALqtwp+yxiIyeVwf3jAdgfzP41rgciarR15pdF09X6HLi88aoyilZdX19F6nUXHhGy07QtB8ONa2twLRwZBKm7LlSz/+ggGqVh4D0C9gee40SxHmSuY/LBACA4GMYx0z+NXX8T6dIIG+1uZkt2ILxOpaVgqg8j1Jq7rV7LoTaZbQywQwAEStL3Vdox+pr9Nw9CNKnGlFXsvv7n5ViaterWc5XTk/M53Wvh34btrPzYdMZJWdVUxzyLj3PzVX1Lwto1hbwTR3/iR7i4Yx29pa3LSzTSYyVVDnoOSTwByTVz4keKE0/wDsHTFmtraXVp9n22Rj9nt8/LubHJx1xkc45AyaqXPhO9+GfiO68W3OozanoOkaZPcQ+c6iT7W6pGUYLgfNkkEDpgdhnxM6z7B5fTUJfx5xbhG3xO6Sjfa7bO7AYTF1n8bUE9XfXzMU6Dcx2msDVb6awvNNuo7ZoJRBdhmkVGQbtgycOM49DWcPC91Pc6JZpNpVw2qSGPc1moaM577cZH0xW747tvDYtvFGr2V7b3+p32p6enmSH9zY+aYzhTnG8rHlm6gEDjmls57fw58R4NNn1xtTXTxbyzsIdsVrPuYlI1GSF8sgnlj61jkue4TM6UIxg41WtrNbRi3byvJJN79DrxOFq4dylN3hffTS7aXr3K/h/wABajN8SZfC1xqUelnS4zctPp65VgSrDaGydxyOp4x0NdH8TdNm/wCE7kmsIGdZbRGllWH5Y/lIZjgYLEAdfWrdlqMH/C1fEmtWFxa3sI0/KtDOjEMsK9QDkcjuKl0DWks9Pu77VNRkMjT7nkZiWkOwcAA/oK75RqU4uoo3eit6inQp4yCoqVl33OVs/Ek6i30qw0xlBIgkmlYtkEnLKF5z79utbniR7fSPtct5KIYN+5XcYLbgTx6nntWd4S04Wyvfxxs0iCSaA+aoRtoIww6jJOK4HxNruo+I9Tia8lkvLpwPIt4hhY8j7qr/AAj36nvW1PERpYqaoK6Ss9ev9IvA5DyU/aVJcqe/9X1b/rzzrjTzFD58rpkgYUngZ9c9TWZpusXmnyTpAxt47lBksvzyDORtz06Hmtu8totui31yI5EDAyI5+TacAjHt/Sq+tXNpLZJ9mghIiIVngfzSsUedoJ/h5cZPesKHs7RoShzRb126dH91/mduIxLxNWdeE9Ol9PK57J4b8YTah4LltS0Nxd2kjOyRdJ4m7gdjnII/xrZtY7HR5r/VrkRvqt4RJcMo/wBWoHyRL6Ki8YHfJrzm1i0XTobS/wBN1driW1j3ywRPtZ2IAVR7ZOD16VoSeJLe1vo3mkYRXMGGHUK/b88kfgK+Q4hwqpxX1RNUm2tU1ZrprrtqvI9vhrHLGzn9af7xavbW/XT8fU2vHHjS80u2tbuJJJLR3UOYm4AI4J9R/jVA6R4e+JWl3N7HZLDq4GI7uByHZ1HAdejDtzzjvWbpuqW2saK+iXilI0JgD4y2zPyED1AwPwrjLG81jTdabSdJuQ03nGMjaCuQfvfTAya4MqwdWXNUoT5Zw19UexmuIo04xpVoXhLquj/rzJfDbW+i22q6zO4NsFmtrlBz5oKbNmPXew+lYFn4SmvlgbV5U0ixk6efkTXA9I4h8xz64xXo91DFodsbvUBusNPDT7twDXFwxySQOvJ4Hr9BWB4V0678TeLJbvULF1NzhF2MAkYPbPXjoSOc8/T6GVKNeo61R2itWeRh8yrYLDvC4f4p6f12PQ/htYeFdMmj8uzaQr8qGbAZ+wwo6D2rpPiLpmpaNfm+0sQLb3wJWZmOYm2nK8dsdPbjtXLOtrp1/wCfaQ/ZwGwImwGUA4z9OK6nxHrE2q+ChPDC15Pb3EWVj58tCrKT79a7srqPD4tJqylp9+x4+Z0fb4Z2avH7uzJLJJp2jhuZrB5lit/ljkZmYAF+hAx05rznxR4ig3RHUbiWa5jR5ZzFCZGtojjDSBfuJnPJ9a1rb+0/F/iOXRdFW70NbcLLfXjMrTWkZBVUQjgyPhsZ4UZPPSuz8S22n/D34Ya5FpFnHGPsTxksoeS6lcbA8pI/eMS3U0824zwWU4qGCXv1puOn8t+7877anj5dlVWuvau0Yq+u9/NHi/jHVbLXdN1e2njju9O0yZZconrChyG65OT1rPvPG1hf6JptoIP+El1CHTIIb2e5mkttNjCEtGJ1yPOkTOMsQMjgGrHhy01Owh0rwRqGnz6Tda/J5bXGpWm4bFDKcJkFiCFUFsdR2r0iy+FWjfD3V9K1iCMavZI6W12l9sxaTOyql1GgG0Y4QrgkBgQeDXLxXm2TRlQhiJOU4qUoxjo5eXP6q1k1drroi8ow2OvWk1ZSaV36LVR8zzzwzpvjbxxff2Fpk2kWthEYLy8tv7MSwtkTduiZQF81wSvDDqO/Nd14U+FmnQ+Nde0bxLqN5q7IkGpAI5t47vzi/mNIFO5sSKRgtjGM1ofEzxXp3hPxho+u22q2ceqJNDpeqWbnMktnK4cNg90IJDejGrOqw3q/Hbw/drcE6fPo90gC8Ash5BP8Qy6MM9Mmvz+txJXlCVTAU44eFSnKSaTUrws5J9+ZLfqmm9j6KOAjZKvebT62+RzHjDwxqWp/EWC0+H/h+ztbDSbP7DdyQbbaBZXBdkdsZYhWjPAY810cPwg1q8t0j1PxRZ2Y6NHplhucZABxLKxOeOoUVR8B/EjRh4k1TRI5Gn1XVtdvJSijiKNDsBY/7kQwPes74r/G3XvBfiv+xNK02CdUihmMjKWLbwcKR9RW8OJOJalSOU4KCUlG93u+jld9G720FPLcIm8RWe/np5aLqReFdC8X65d6zZaFJZDRrK8ntLTVtZUvJcKr7doEYG7ayt8xA6gc1zngfS28baxLoWii20We1t3k1O98s3OJFk2KifMByckHPQV2Pwa8bSy/CzUryS3jtI9HimCuTkzShGlkkP1Zhx7Vl/CiSH4dfDeDU51B1vxPewpCjdWMjBYx9ApeQ/Wu+txbmNGni6bhFVIyjCGibcnduUujsld30T9DJZRSlUhKLdrXertbordPl592Y3iXwtrNg+maX4ps7OxFwJIre90+dHjklSI9Y9oKqeMmodR0/TbLR7vyVS3nfTnC2w6OscgYknuc4rsfi/OmqfETwtpO4NHFaXkzj/ewn8lNcV4l8J3en+EhNPfW80sbxmVDHjIC7QFbqT37Z5r6/hziCFfLMPXxto1Krbsk7P3ml37ankVcNKni5UaT92KWj3RdRDcG6aOKMxWAV2KdY1ORyPbvjpUt3batrvhuOTQdLbUJ7ecQGKEr5pDg4c56J9Oe/FWrPTbEahLIjFEuftENw6sepQtj8Cta/hSeTRrv+yPsyTW10I45b3Jy7tHkLj05I/GvW4gzOtB1cPTSc4qM12cb+981bprt5nm5XhqP1iNWbaT07a7fiecaxoNz4fl36l4k07T7xgAYo53lkyevyqc/pV/wZp9vpKXN5IZmaQkRzSJtYr6qpOcE85PXisWWytdNvZZZraOGXfuVAOidV/Mc/jWno93NqMkt0xBgjPlIP70h5P5D+Yop4FT1qyvftp/wT0qmNcdKcbW+f/AO/tdH0TxVaRWuqwT+RG4dPKnZWVh0J7N64Ixmq/h97zwv4xbwxIiXcEbh0mCYeVSwKMPTK59s1Hpd28aKsblfYdKt2tjdXHjrUNdWcusUaRIV5MMiDBUjsOMg9K5s2oxp4aahHTt/X5m+VVXUxMfaS16FnV5Ioru7KQSztc28bRyom5QGDZBPU5J4xVfw7fXGm2mp6bcLcO7wDYpcElSw6DoOaTT7nUmi0udZI4vtKfJvRnCvkjopyRuHHpmiaPUhci5f7MZcBSot5OgIOOD9KSympivYy53+75f/ACWTv89LdlbzOmeZ0qHtVKCXtE2+95JWt2XV9XcXwD450Xwt4i8Vab4hvI9NvrrUhdRtdNtEsJjUIA3Q9D3pfE+j+LL3TbtdF8UafrOn3V7/AGiYb1drOA6usKSqSu3KADgdaw9HvrRvGWuXOqT2sWo2SR2lvbuMOIiN7yoD1DFhyOwqnfeIdG+HPh42Wlr5cR3Ois5dpHbvz36ewr8y4gwsYZ7WnhIuVSUo6Simm7X0e6tpaz18rI+n4fy2VbLadWq1GCjq77JbX9V/kdrrVzc6142bMUtvHqHhkpHdoPltroTB1w3Yhipx7Cm61faZ4n0xNOkuLnTtQ1yCGea5h6SSW+35Dk8YPYYJGeeK8ssfjKtvpFnBNBPJex4S4UA4VV6t+VZkeoeI/HM8dnpVjJbtaSPqKzTNs2Z3FcZx97kd85PYVnguE8wqVYQ5ORU9E+mmt9d1dRdttL76nRXr5VhqTqSrKV9UlvZ+mzs/v0O++LfifT9S8IzSS+H7e5vtTzY/bIkDyRTRudgDkb9uVYj8iOa2vCvjKPVfCmlavcYa6s7VgXPWNlXa/wCewflXkWmeJNVv7WLw3Has+o/bTLM2PltwJQ5cnsBk89MZ9at6hPquhX+ueEtP027uZ7iZ3gEaEKkcq/ePoMk9cCvYqcI1ZZfHD2ftIVGkr39xqztd6LZW8vM5qebYCnjnHnXs5U1K/aS1s/PX+rEvwitza+M7fV3MrTSWElzI+MhHlf5RntlcnnrmrvxPm1X/AITCW5gVDcarFaw2JJU72jfDDk4UgsPvdjmsbTvEUPgTVNbsZo5Li68yGKKOL5gQsYAwemOaZrknjfVG07VLvRpkjtJzNb2oiPm44JdhjIXhRk4r3/qeNhn9TG4emlGMXBNvf3enz/U8uUsulk1Gniavvzak11S5r2fovn5HbWug61onwevfD0Fuk2q3W8ywxTIdweQbhuzgnYOxrf0Lx94a8TyWVkltD9utEWRbaa3DGzdQA21iPl2njI9q8vtviN4qFzEs2ivcLM5jjjCOC7A4IB7kHiovCv2fwl4pkj1SaOyuDaRGUM2dzuS7DPT+6K+axXDWLlhsRiMXG01JzTi93Oyatrokl8r6nvYbMMuli6OFwtRSUlZ3VrKOz1tq3p6np3j6TwxNFeazqQf+1bKxbyZIL14JQOSgwDgjcfSuVudUvtQ0rRlaXU7y9tLJTfRKMRuZEzlm6lsOB+OKoTw6T4j8ZT6hqIS6ttNs4W2BsI7mQ7Qf7w5Bxxnv3rR1jxBfxWsywAbVZ990CC7MOW+XsBnPfheMYr2clw1XB4GjBvnb1SltBWa0+/p69Dws6pU62YVI04cqheMmvtPT8kT+B7+4ybZEG+2aa8M07bUPylRkntuPJrq5tatNY0NZpLlbOOK5jRpFO1mAxuK+mST+ArzqTV9G1OaK6t9cPlxAB7W/gMDsu4Egsm6Nhx3212FtaKmt3Ta5ZS2lnPbkxtcD902QBuVwSpJHoa68XiKdav8AWq91KMdLLXR7a73u3e2nmefUyB1U50Ki+JfdZtv5OyRLqHhKDxexvFZZd7GON/NKKsaAKo4GT0/XNY72tppxi06xUpBATgM+5ixOWJPck/pitm31B4hPqEdz9l094lEESAHJ27W+nTIPrUXhnRZPFWqTWmhwQPNEokkmu5iEjB4GcDkn0APQ19HlacIOvVaUbJJdlbW/S/TTqn3PExNOtCf1V+803qrX3dtfTp0LejQk3MBZDhnUc/WuY0/xpdaR4u1IzB03XcweNwRlS5yCD7V6Jb+DPHfhzUYrm50y11fTt3737BJudF9djAMce2a8X8T6rc67rjSC3Mdwp8kRhSCMcBTnnP1rsdeFR80GnHqTGhKF41E0+h7ZutGs9Dn06WRbNXddowxjYnJXODzg8cc4qe6tmEsAhn1R/lG5XtPvkY5XCcjiub8HWl7pun2EF45VpplmKjkRFW2jJ6A9a3vGfi1PCNrbyTyfabtVYR2yKF+XI/i/hX9fStaHJRpqcHp73fu3+bLxEJ1rU5rXTttZfoc9468Daf4j8nzHvRqMEREMwg8qUMI2by/ujK7sDnp6jJrlD8HZCzJqWqLqmt3cLpCJCUgt3xldxPOcA+wPY1q3PxR8Sahc2l3JJYWst9zHEtvuB+YrjOeBxWh4R8XJq2saeup6amn3DSStaz+SXt73blWXa2cH0/h47Vl7ejKanOPvWsmdFLA1lTdOM3ybtLbyf4+X4nUf8IjoN9bXEy2VnZfao5NOZlVVcLghju98cfSqNsI9D8T3dzYCDyltLezikncPgR7w5PoCGUZIwc1q6dBPNpU0qWqFI7mWVpBEPkTLZyfT27Vx2u6dcXH2m4klBheJ9jkHDAA4G0DkfpXjcQVKs06PP7sk4terWr1u3bT0buZ4fBU1GM4L3r3+VvyudZd3mmP/AGm0Ftpgnv8AYPliVWkUKM5AGQMDjJ61wvjLVZHs7YSXq7lukV44wQhXBwfce3rWXouqvYWcb7UllNuMiJAgVi2CG7Yx9TmofE9zcyaWl413C7pcKpgWLgZz0c4J6dsda+fweDqYfFQcptpaXd77Jeemi7L8Df6s+e7SS/r8S5d2lpJrFhfxWJWS2uWku7yFB5qxCBwpY9R8wAGe+KuX+oT28yzQTsHmjbYZj85IIO3r978OSK5q5FrbMzpJB5ZjKMYj95t3r1OM96SC4nlu3uLe1mnkPzh5/mwR3BP9c16OaVp1nCVTRpapq1/0Wx6OXcP+2k6kbOLe/Rd1u29+isdHqsWtWSW7uh0+C6aRlWOUgyFvmZmUE4yT0J4z2rl9S0zRNdaI6hK6i1ZRJcIERmhAO5QxPzFSRgYzzxxVnXrq9u5dt5dGfbDuC7iQvPQZ4HTsKz9MGlvFI99GEaMhdhcAENj95k/xDBHA9K68BXruisViPedraLe8tNH/AFczx+WUMPL6tQdtd9tLXbv6v7iO0Sy0mxhtbJGgieSO5la4x5tydxVCMDlRknHA5J5Nazy+WJPmZW3bi/TZgnB9ypOD6qazF0vUr2NGjgS26RRJLGQdju3zrn+FfU+tR6ra2aazcWdrNNNHEqHfM+7k+vtjH513ZlBtQm+i8u//AAUdOSNRdSnBaSfVvqtr632fyOajhMkaqgJDEL8vfNeqwxXcO1rLU5rKXaR5QVwjAZ7jIPA6EVxzfC9VYG28a+H5cHgSJLFn9DirSaZdeCpf7S1jXbKezQHyvsF20qyv6EEDoOcd+K8WChiqihF/11OmbqYSm6kk1/n0Haze63r9ywt4EtLTaFQLEIzJ6vtUADPUnj8a7L4U6naeD9I1me4vleWe6SMyswA+ROi+2WNWfAPw91D4gMuqa6JbbTyPOg08MVMqHkPMw55xwo5PfAp/izw5Y2Xi+6tdB8O2OnCEKJrq7JEDNsU7oox6KUViMZYHvWuc5lRoYZxpK6VutloeJBVaCeKq79vXuzlPE3xf1R/Fs17o+r3NvHEqQxmJyA4UcnHQ8k16RZaha+K/Dmk+Mdb06xPiCO6Cxzl/s63EI/jm2/e24JA6njsa5+08Oxaj+6upPB2rqesLu9s59gQzDP4VvWtlq2nata6VbaTNFpmpRfYZhcMrm2Qj5lSUfKUYc7xyMYIBxXyWAzeNSpLkun5a372Wjv8AKx7s+I4Y3CRoSoq8LWe7sumyeppz3D2rpdSQW6ToVleONT5X+sc5GOgIIArhfGdlf+JtZtIpQzz35k2L3QZXA57AVrS2OteH7u6jmtdQuntN8TNKC0TENgMhIwRjn8c15/r2v6z/AGgsy2knnQvv3RtvKDp2/wA5r7F1qnsowjJe7fbu7/kcsaMITcppu6X5I2tX8K3Oj6rp2nXqPFd2CqiRjaQzFy2D69antPC+ueFfF+hQaxcnyo5GkhiBXKCQM3HPT3PFcPL4y1W8uzMscty42jcS7Ocd+MmtTTddutbu1mvBLJbohSO4mZj8xI456gYOPSlSdaU6fNJab+vc0lOnGE4wv73RPc7fSNZhOtv5gjdEtoziV8p5hZ8sQBzzjjFZeo6600C2n2iZ0kt3QhCVRSqk8knmsmCzL3NxEZ8J+5LlSQcAM2AcdfwqbWIrdbWQxwrE0cb53M7EYH1x39Kfs8NHEOdeTd2rdfn97IWFryo3pRUXZ32Xy+4y7C5c6ZaoFjjUwEFyNzYyT9BVeeSa7LC6kecE9HOQMdMDoKnFhLa22m2wdGmuo1SMc4XPc+3NWr3T/I1K205p4WuJFUMUiYjce/J6YrGcJyk5KVtf62XU+hwssPSpxi6XM2r7Lp6voZLyGSWIZzsIAH412FrDg7iyBVj2Ej1HJrn9Wth4ZuLeR5lujJuPl+SqjA9znv0qz4a1EazLcWZtzFCVaR3WT5uSAAOK83GYSpKSpwle+56KxiqUvaqPLFf10My/uDPNNJx80bEewyMVt+DI9KbTkvSUW6hMkTnIPnKrJICCe4H6Z9Kg8S6bbafDCbVGDyLIpLvnONuPpSeFdL0e9tluGG6NhHDNaTdUuQclgPRlBA9sivrMvShRcb2/pnxeazVXEc8Fp/wEaMWsWdvaXsMUdxehpZLbzoEd1iVlJADt1Ac9c9z2FcVqGmXWm2Vxd38qJPLcfZvIHJkCja2D6cV37ag0mixSWMlvaXM0QaK1Y+XEHkXODx14Yj3Nc142Sy1OSS4S6MN/p8SyCKT7kqNg5X3yf89a7ou7tb+l/W55/Lyq6f8AT/4HQ67Tvh3cag5+wazaXJQZkjgHmbc9MnjGcHr6VYj+E2n6lrdlb6qupPLZkXASaApbOAw4J6Ek44B7VyOmfEi58F6VHbeGdP06MXErT3TtG7bn6KvzNngD1711GhftEq7rHrmkvEDw0tm+R+KN/jX5TiswzHD1nKhQUqa7O0n+norH3P8AZ1avSTk7317ntGnGXSYjCkZk3ktK0A3Nj029enHTAArNl8IeGvEup/2r4l04TT4KpZmRljVc/KJOQZGHv8ozgDua3h/xT4Y8VhZNE16Jbzr5J4bPvE/X/gOPrV+78SajpIb+0LNrm3Qc3FkDKFHq0TfMPw3CujD59hKslTre5J9Jaf8AAPOnlVSV4LV9tn+O/wAtTQTw38O44vIPhHRBH04s0J/PGax9T+HlrZhNS8D6jLYW6uGu9NZzJCF/56RK27Yw7gcEZ4BxVfTvGega1PIIJNPuGz/q0fypQPXAI/lVzWdQj07wxrV7Yy3VtLHaPtJIfDHCjB4Ocn0r1q9pQfLa/R9n0Zx08D7SvGk1Ztpfjb1MzTNDH2xTBrhh1CWbzH85WLSHOSQRtwevGK5PV9TlvfGqW8DAGK8Z5fLGxAMlki4I5AwzZ53H2xWnZ+L9c0rwPqGsarcQvJIv2bTsxhZJJm+UHI6gfTtXN/CzSLy/1om+s7O3ntoFZ5Ww8krSSKvzH6Bq8LI62Lr16k8W1JpqN1bpq9kvJbaanrZhhIYO9CO0b7O+r82r/f2Fh0+aSyjfdCq42gkFGyOMq2Ome9Z1/NPpTqt5H/aEDLjzrbIlhGcbjtGGX13c/nWpoum3kP2lrjTLS3hZtyz2758w5OAR0HFSahpi39m8M0GSp3ohlKqx9CRzg9KUMV7KrvdHqywntqV+pgXVpAkY1O0lhubW4HE0J8osQCMEjKqRk/KygmsO+v0khngeRkeWORR9pUJksc5DjK/nikhl1XwjeG7js4f7Nly89rLciaKTDfdYZzkc47jFdfb2Gn+NbSa88OR3UkqruuNIe4RWj/3CVO5c+v59q+gTUoqpH3kvPVfM8FuUJOnP3W+ttH8unyOLGpfY9Y0681C2ljt7a2HKYkAIBA5HBp1hrdhe+LpNQmukhgXIjM3yZO0ADnv1NXJvC2sW25tK068smJ+fzLlWj+hUisXUYVEqJr+kPBKH3eZbSYJI7kDKn68V10sTSrP3Za32dv0Im69BNOOlrX12F8aX6Xms7YnWSOGJUBU5GTyf51s+BLfyrCe6I5mk2g+y/wD1ya5m68MRamxOj3cMxPzmNn2SD/gJ6/gTSyS65otlBBaS3EciDDJtyue/Bq5J05KpNblfW1Voewgtvx+W51fi+TEVof8AacfoK5CK7fT9OuorLel0L+GVXPsrYOfrmnXWv6jqB8m+MX7kF0OzacnA5x2qkyNLP9oMcihMFmjcMn+Nenh63JeS2s/v6HkVaXtHy26r7uo67vdX1iS4hvJArTyRzSAAYG1Sq4H0PSmXNoLpi087tJ5axb89AAAfwGP1q0s8e0sCEc8ZZSCB6ZpADKuUUOB12EH/ADnp+VYVMbiJ7aLyO+lgcLDSWr8zvdR8a+E9N0+TThYJdwkYMMiKqH/gCcj67hXDW3hfWPFV8W0DwzqQtZGO15VIQD2Zu34muuvLn4ceBxss4LjxHqcf/LWbCwq3+fQfjXL+I/ix4n1qNrf7e9lasMfZ7XKZHoT1P5/hXi0cthSu97+ZtLN66fuSsVPEvhPU/B12kF/LZmb72Le5WRoz/tAcqfrXQ+EPjJr/AIcljjvJn1WyXA8qd/3iD/YfqPocivPIxJP88zFUzz3Jq1HLFDndbqwPQMf51zYzKcPiYOFRXXn+j3R6VHOpyXLiIJr+v66Hs+raZ4Z+J8Z1TRJ4oNQ+88Lny33e+OUb/aHynv61b8F+A/EYkkj1jUtVttFTBmW7nyjgc4X+9069B1rwyHUZ7K6S6sC9rKhyrRSEEfjXbt8QfGXiHSUsybUwqdruB5Zl4/ix1A64GAT1rwZ5ZjsPD6vQqr2b0vLeK8u/kepHN6Uo+5BOa2bjeS9H+V72O38T3Nv8Qr8W0JkttE0wiOzWIlQ5HBfA6+1dd8HdF0vRbTUZEneY3F/HGruSfliUkjn/AGm/SvC4tE1WytFxcHC8ljcYJ98CvoD4caPHpvhLQoZpGE5gkupTnOWbc/f2xXtZVhI0fcpz9yK0X6vzerPAzKo/ZJOFm+pxOk+F109lv0+2kypk75yV+bnpV02OrE5EURQ9P3j5xXGeH9K8RpqFu0xke2I3HExcYK8cflXYQ3BUCOTYQM4Oa8LEcyn8SkfTYbWn8PKc9r3gw3V2lxevJaR3LiMtHcOEMhBxkY4yeM+9ccLHVPA91DcQXd3HcQyMFlVCuxewLdD3GCPzFem6hFHqFpJbO2UkXGN/T0P4Vwc/w2ub6K6ht9U3yxR72SRgvBOATk9M135fjnT+OVvI8/MMGqi0jr321PSNP1Xw38XNGEF1O2g+LLWPKvDKyRX4A9M8n26jtkcDibvwZeQytHfmWYdMLd8uPVSRgj+VcTFbX+iMi37COeJxsIf5254II7jFen+HvFNj4rsW0jXYhM5HDg7WY+oI6N/P8xX0v1WGKV6btJ7P9D5qOJng5ctWN49uvy/yOJvfCBtXZ7VriCPAPlSbXGR3BBGD+FQQ69f6exjuES5tkxxdoHXH57hW14k8CTaQ3nQ3s01nIf3Up6L6BsdPrWE3hu9uBse5hKnnPmcfqKyp1K2FlyVX9501KFHFw9pRjo+xoRXui6owO1NP38EYDQv/AMCxx+lOvfCkkdu5gjR4WwVlhfeD74/wrCu/B2sWiiSymiz1ZWbh/wBMUabqur6MC7RXFjtbDFfmhY+4/wAfzrtp4mhUXLs/L+rHHOjiaLu1dea/Xcnv45ljZULOx42rnd+IrOMYgk3XFuTxjHKGuwt/FWn6koTWbYpu/wCXi3+YfXHUfgfwqxeeG7W9thNpl2uoW4OQrnhT9e34gVpPDVGr0nzfg/69CqOMoqS9sml96/r1P//Z";
+static NSString *const P14IconBase64 = @"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA4KCw0LCQ4NDA0QDw4RFiQXFhQUFiwgIRokNC43NjMuMjI6QVNGOj1OPjIySGJJTlZYXV5dOEVmbWVabFNbXVn/2wBDAQ8QEBYTFioXFypZOzI7WVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVn/wAARCABQAFADASIAAhEBAxEB/8QAGwAAAQUBAQAAAAAAAAAAAAAABgABAwQFBwL/xAA1EAABAwMBBQUFCAMAAAAAAAABAgMEAAURBhITIUFRFDFhcYEikaGxwQcjMkJSYoLRFUPh/8QAGAEBAQEBAQAAAAAAAAAAAAAAAAIBAwT/xAAfEQEBAQACAgIDAAAAAAAAAAAAAQIDERJBMZEhIjL/2gAMAwEAAhEDEQA/AOf0qVKqCp6VWIUKTPfDMRhbzh/KgZx59KCvilijm2/Z3JdAXcJaGAfyNDbV7+751vs6AsraRt9pePVTmPkKDk9NXWX9CWLdk7LzIH5t93e+hS6aUt7RV/jr5EWsf6nnUgn+QP0oBGmqWQw7GdU08goWOXf7jzqKgVPTU6QCoBRwCeJ6UG1p6wO3l7aUS1EQcLc5nwHjXULZEiW2MGIbKWkDvx3qPUnnWdESxFiNMxgAylICccx19amErHOg2zIbaaU66tKG0jKlKOAB4mg69faCy0pTFnbS8scC+7wQPId5rxqW2Sr4hpLM0NtoHFlWdlR65FCUjS91j5O4S6kc2lg/DvoGl3Vdxd3lznPSj+niEDySOFSR5FvOEgtp804rHejux1bLzS21dFpIqKvRjnuPjMdJvr027uw0IgcQlIIIwRzBrEqQvLLAZKvYCtoCo6jl3N68pOk71NXuFRto3T9ovdsdclh7tDTmyrYcwMEZBx7/AHUE0S6HuJh3dbBOESUY/kOI+tckqL71wst0kQYz7uGnShLf4grjw4ePCjh23N2+xide5jyJSgPu2nd2gKPcn+z506bbGOolXh4pJCBspPclQ4FR9MUGarvq73PwhR7IxkND9R5q9flQH1pttquDJEa7ypS2wA4pp84BPp51Tnmws75hq8SFzEktpaVKI9vOME44AHvqvpB1Fm0o7KXwUvbfPkBgD4fGueBLkuTx9p15fvUT/wBrB1Aadt7Fjck3CfIn7tpTqnEvYQrAzwA5UD6c03Lvz+0gbiIk/ePqHAeA6mjm5rhs2yHa5DqGYjiktLJVsjYSMkZ8cAete5j1pucJq1xLq3FYPsbmKtOVj9Pl86DM1Hpyw2vTT0uOypbuylLThdJ2lEjB6dTXOq6drQwF2Ts8iVulsp3jLKVAFwgbIGOnGuY1oVWoDcjtLb0ce02oKCj3ZFV2kbx1CM4ya0lTFAbmE0V7PDKU5Arrx4zf23fwrMnzWxLmTJcdbcmS20ysYUG044dMmsdSLU1wK1uH9pzXhNqus1WeyyHCeahgfGtKNoq8v4y2yyOrjo+maq8uJ/OftXlPUUnLq2qP2cdrUxjZ2C7hOOmKigrbcuEdMSOtMgrAbO8zhXLlRKzoBSMGZcm0jmllBV8Tity12W22lW3GbK3sY3rhyr05D0qLyW+p9RPkwZ2n75dd2JOyrd52cuJGM+SagZ0nebUsz2lxEFhKl7S15wMHPLpXQGnAaCNZ6obktKtlvXttk4fdSeB/aPqai3tgTuFwk3OQH5awtYTsjAwAKq0qVYwq9svux1hbDim1Dmk4qOlQb8PVc6PgPIbfA5/hPw/qtlnW0YjDrD7Z8MKFA9PQHK9XwVD8Tx8NiqjusWUD7iM44eqyEj60I0qDVuWobjcUFtbu6YPe23wB8z3msmnpqB6alSoP/9k=";
 
 static NSString *const P14IconPositionXKey = @"P14Menu.IconPositionX";
 static NSString *const P14IconPositionYKey = @"P14Menu.IconPositionY";
 
 static const CGFloat P14IconSize = 56.0;
 static const CGFloat P14PanelWidth = 300.0;
-static const CGFloat P14RowHeight = 52.0;
+static const CGFloat P14RowHeight = 54.0;
+static UIColor *P14Accent(void) { return [UIColor colorWithRed:0.65 green:0.33 blue:0.97 alpha:1]; }
 static const NSTimeInterval P14WindowScanDuration = 6.0;
 static const NSTimeInterval P14WindowScanInterval = 0.10;
 
@@ -208,6 +209,8 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
         _value = -1;
         self.backgroundColor = [UIColor colorWithRed:0.02 green:0.03 blue:0.04 alpha:1.0]; // preto
         self.layer.cornerRadius = 10;
+        self.layer.borderWidth = 0.5;
+        self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
         self.clipsToBounds = YES;
 
         _digits = [[UILabel alloc] initWithFrame:CGRectMake(8, 0, 52, 56)];
@@ -234,7 +237,8 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
         CATransition *t = [CATransition animation];
         t.type = kCATransitionPush;
         t.subtype = kCATransitionFromBottom;
-        t.duration = 0.18;
+        t.duration = 0.14;
+        t.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
         [self.digits.layer addAnimation:t forKey:@"roll"];
     }
     self.digits.text = [NSString stringWithFormat:@"%02ld", (long)value];
@@ -375,7 +379,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
 }
 
 - (void)buildSettingsInView:(UIView *)root {
-    CGFloat W = 290, H = 330;
+    CGFloat W = 290, H = 386;
     self.settings = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
     self.settings.center = CGPointMake(root.bounds.size.width / 2, root.bounds.size.height / 2);
     self.settings.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.96];
@@ -383,7 +387,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     self.settings.hidden = YES;
     [root addSubview:self.settings];
 
-    UILabel *title = [self labelWithText:@"Timer Settings" frame:CGRectMake(16, 12, 200, 28)];
+    UILabel *title = [self labelWithText:@"Chrono 4.0 · Ajustes" frame:CGRectMake(16, 12, 200, 28)];
     title.font = [UIFont boldSystemFontOfSize:18];
     [self.settings addSubview:title];
 
@@ -395,7 +399,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     [self.settings addSubview:close];
 
     // Tamanho
-    [self.settings addSubview:[self labelWithText:@"Size" frame:CGRectMake(16, 52, 80, 24)]];
+    [self.settings addSubview:[self labelWithText:@"Tamanho" frame:CGRectMake(16, 52, 80, 24)]];
     self.sizeValueLabel = [self labelWithText:@"100%" frame:CGRectMake(W - 76, 52, 60, 24)];
     self.sizeValueLabel.textAlignment = NSTextAlignmentRight;
     [self.settings addSubview:self.sizeValueLabel];
@@ -405,7 +409,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     [self.settings addSubview:sz];
 
     // Arredondamento
-    [self.settings addSubview:[self labelWithText:@"Roundness" frame:CGRectMake(16, 120, 120, 24)]];
+    [self.settings addSubview:[self labelWithText:@"Arredondamento" frame:CGRectMake(16, 120, 120, 24)]];
     self.roundValueLabel = [self labelWithText:@"10" frame:CGRectMake(W - 76, 120, 60, 24)];
     self.roundValueLabel.textAlignment = NSTextAlignmentRight;
     [self.settings addSubview:self.roundValueLabel];
@@ -415,10 +419,10 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     [self.settings addSubview:rd];
 
     // Cor dos numeros (tag 100+i) e do fundo (tag 200+i)
-    [self.settings addSubview:[self labelWithText:@"Color" frame:CGRectMake(16, 190, 120, 24)]];
+    [self.settings addSubview:[self labelWithText:@"Cor dos dígitos" frame:CGRectMake(16, 190, 120, 24)]];
     [self addSwatchRowAtY:218 tagBase:100 colors:self.palette];
 
-    [self.settings addSubview:[self labelWithText:@"Background" frame:CGRectMake(16, 258, 140, 24)]];
+    [self.settings addSubview:[self labelWithText:@"Fundo" frame:CGRectMake(16, 258, 140, 24)]];
     NSArray *bgs = @[
         [UIColor colorWithRed:0.02 green:0.03 blue:0.04 alpha:1],
         [UIColor colorWithWhite:0.18 alpha:1],
@@ -428,6 +432,12 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
         [UIColor colorWithWhite:0 alpha:0.35]
     ];
     [self addSwatchRowAtY:286 tagBase:200 colors:bgs];
+    [self.settings addSubview:[self labelWithText:@"Opacidade" frame:CGRectMake(16, 322, 150, 24)]];
+    UISlider *opacity = [[UISlider alloc] initWithFrame:CGRectMake(16, 348, W-32, 28)];
+    opacity.minimumValue = 0.25; opacity.maximumValue = 1; opacity.value = self.container.alpha;
+    opacity.tintColor = P14Accent();
+    [opacity addTarget:self action:@selector(opacityChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.settings addSubview:opacity];
 }
 
 - (void)addSwatchRowAtY:(CGFloat)y tagBase:(NSInteger)base colors:(NSArray<UIColor *> *)colors {
@@ -464,6 +474,8 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     for (P14ChronoPill *p in @[self.hourPill, self.minutePill, self.secondPill]) p.layer.cornerRadius = s.value;
     self.roundValueLabel.text = [NSString stringWithFormat:@"%d", (int)s.value];
 }
+
+- (void)opacityChanged:(UISlider *)s { self.container.alpha = s.value; }
 
 - (void)closeSettings {
     [UIView animateWithDuration:0.2 animations:^{ self.settings.alpha = 0; }
@@ -560,11 +572,11 @@ typedef NS_ENUM(NSInteger, P14LiveState) {
 };
 
 // ---------- Aparência (mude aqui) ----------
-static const CGFloat P14LiveBigFont    = 30.0;   // segundos / minutos
-static const CGFloat P14LiveSmallFont  = 18.0;   // centésimos
+static const CGFloat P14LiveBigFont    = 42.0;   // segundos / minutos
+static const CGFloat P14LiveSmallFont  = 25.0;   // centésimos
 static const CGFloat P14LivePadding    = 10.0;
-static const CGFloat P14LiveWidth      = 130.0;
-static const CGFloat P14LiveHeight     = 44.0;
+static const CGFloat P14LiveWidth      = 226.0;
+static const CGFloat P14LiveHeight     = 126.0;
 
 static UIColor *P14LiveColorGreen(void) { return [UIColor colorWithRed:0.36 green:0.82 blue:0.42 alpha:1.0]; }
 static UIColor *P14LiveColorBlue(void)  { return [UIColor colorWithRed:0.25 green:0.55 blue:0.95 alpha:1.0]; }
@@ -573,6 +585,9 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
 // ---------- View do cronômetro ----------
 @interface P14LiveView : UIView
 @property (nonatomic, strong) UILabel *label;
+@property (nonatomic, strong) UILabel *splitLabel;
+@property (nonatomic, strong) UIButton *runButton;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *splits;
 @property (nonatomic, strong) CADisplayLink *link;
 @property (nonatomic) P14LiveState state;
 @property (nonatomic) CFTimeInterval startTime;   // instante em que começou o trecho atual
@@ -584,16 +599,42 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.06 alpha:0.92];
-        self.layer.cornerRadius = 6;
+        self.layer.cornerRadius = 3;
+        self.layer.borderWidth = 1;
+        self.layer.borderColor = [UIColor colorWithWhite:0.28 alpha:1].CGColor;
+        self.splits = [NSMutableArray array];
+        CAGradientLayer *gradient = [CAGradientLayer layer];
+        gradient.frame = self.bounds;
+        gradient.colors = @[(id)[UIColor colorWithWhite:0.17 alpha:1].CGColor, (id)UIColor.blackColor.CGColor];
+        [self.layer insertSublayer:gradient atIndex:0];
         self.layer.masksToBounds = YES;
         self.multipleTouchEnabled = NO;
 
-        _label = [[UILabel alloc] initWithFrame:CGRectInset(self.bounds, P14LivePadding, 0)];
+        _label = [[UILabel alloc] initWithFrame:CGRectMake(P14LivePadding, 24, frame.size.width - 2*P14LivePadding, 56)];
         _label.textAlignment = NSTextAlignmentRight;
         _label.adjustsFontSizeToFitWidth = YES;
         _label.minimumScaleFactor = 0.6;
-        _label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _label.userInteractionEnabled = YES;
+        _label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         [self addSubview:_label];
+        self.splitLabel = [[UILabel alloc] initWithFrame:CGRectMake(9, 3, frame.size.width-18, 24)];
+        self.splitLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
+        self.splitLabel.textColor = UIColor.whiteColor;
+        [self addSubview:self.splitLabel];
+        NSArray *titles = @[@"Start", @"Split", @"Reset"];
+        SEL actions[] = {@selector(onSingleTap:), @selector(onSplit:), @selector(onDoubleTap:)};
+        for (NSInteger i=0; i<3; i++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+            b.frame = CGRectMake(6 + i*73, 86, 68, 32);
+            b.backgroundColor = [UIColor colorWithWhite:0.18 alpha:1];
+            b.layer.cornerRadius = 4;
+            b.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+            [b setTitle:titles[i] forState:UIControlStateNormal];
+            [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+            [b addTarget:self action:actions[i] forControlEvents:UIControlEventTouchUpInside];
+            [self addSubview:b];
+            if(i==0) self.runButton=b;
+        }
 
         // Dois toques (reinicia) e um toque (inicia/para).
         // Sem requireGestureRecognizerToFail: o 1º toque age na hora (sem atraso);
@@ -601,12 +642,13 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
         UITapGestureRecognizer *doubleTap =
             [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onDoubleTap:)];
         doubleTap.numberOfTapsRequired = 2;
-        [self addGestureRecognizer:doubleTap];
+        [_label addGestureRecognizer:doubleTap];
 
         UITapGestureRecognizer *singleTap =
             [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onSingleTap:)];
         singleTap.numberOfTapsRequired = 1;
-        [self addGestureRecognizer:singleTap];
+        [_label addGestureRecognizer:singleTap];
+        [singleTap requireGestureRecognizerToFail:doubleTap];
 
         UIPanGestureRecognizer *pan =
             [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onPan:)];
@@ -644,6 +686,14 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
 - (void)onDoubleTap:(UITapGestureRecognizer *)g {
     self.state = P14LiveStateReset;
     self.accumulated = 0;
+    [self.splits removeAllObjects];
+    [self refresh];
+}
+
+- (void)onSplit:(UIButton *)sender {
+    if (self.state == P14LiveStateReset) { [self onSingleTap:nil]; return; }
+    if (self.state != P14LiveStateRunning) return;
+    [self.splits addObject:@([self elapsed])];
     [self refresh];
 }
 
@@ -665,8 +715,8 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
 
 - (UIColor *)currentColor {
     switch (self.state) {
-        case P14LiveStateRunning: return P14LiveColorGreen();
-        case P14LiveStatePaused:  return P14LiveColorBlue();
+        case P14LiveStateRunning: return UIColor.whiteColor;
+        case P14LiveStatePaused:  return P14LiveColorGray();
         default:             return P14LiveColorGray();
     }
 }
@@ -703,6 +753,9 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
         initWithString:small attributes:@{NSFontAttributeName: smallFont,
                                           NSForegroundColorAttributeName: color}]];
     self.label.attributedText = str;
+    NSString *status = self.state == P14LiveStateRunning ? @"RUNNING" : (self.state == P14LiveStatePaused ? @"PAUSED" : @"READY");
+    self.splitLabel.text = self.splits.count ? [NSString stringWithFormat:@"Split %lu   %.2fs", (unsigned long)self.splits.count, self.splits.lastObject.doubleValue] : [@"LiveSplit  ·  " stringByAppendingString:status];
+    [self.runButton setTitle:self.state == P14LiveStateRunning ? @"Pause" : (self.state == P14LiveStatePaused ? @"Resume" : @"Start") forState:UIControlStateNormal];
 }
 
 - (void)invalidate {
@@ -833,6 +886,8 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
 @property (nonatomic) CFTimeInterval t0;
 @property (nonatomic) CFTimeInterval banked;
 @property (nonatomic) NSInteger tint;
+@property (nonatomic) NSInteger fontIndex;
+@property (nonatomic) NSInteger backgroundIndex;
 @property (nonatomic, strong) P14FloatDigits *digits;
 @property (nonatomic, strong) UIButton *playBtn;
 @property (nonatomic, strong) UIButton *resetBtn;
@@ -843,7 +898,7 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
 @implementation P14FloatCard
 
 - (instancetype)initWithOrigin:(CGPoint)o {
-    CGRect f = CGRectMake(o.x, o.y, 264, 104);
+    CGRect f = CGRectMake(o.x, o.y, 248, 100);
     self = [super initWithFrame:f];
     if (!self) return nil;
 
@@ -855,20 +910,20 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
     self.layer.shadowOffset = CGSizeMake(0, 3);
 
     self.digits =
-        [[P14FloatDigits alloc] initWithFrame:CGRectMake(8, 8, 248, 52)];
-    UIFont *font = [UIFont fontWithName:@"Georgia" size:40];
+        [[P14FloatDigits alloc] initWithFrame:CGRectMake(8, 6, 232, 50)];
+    UIFont *font = [UIFont monospacedDigitSystemFontOfSize:39 weight:UIFontWeightRegular];
     if (!font) font = [UIFont systemFontOfSize:40];
     self.digits.font = font;
     [self addSubview:self.digits];
 
     self.playBtn = [self roundButton:@"\u25B6\uFE0E"
-                                   x:71
+                                   x:63
                               action:@selector(onPlay)];
     self.resetBtn = [self roundButton:@"\u21BA"
-                                    x:117
+                                    x:109
                                action:@selector(onReset)];
     self.tintBtn = [self roundButton:@"\u25CF"
-                                   x:163
+                                   x:155
                               action:@selector(onTint)];
 
     UIPanGestureRecognizer *pan =
@@ -882,6 +937,16 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
     [self.link addToRunLoop:[NSRunLoop mainRunLoop]
                     forMode:NSRunLoopCommonModes];
 
+    UILongPressGestureRecognizer *style = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(changeFont:)];
+    [self.tintBtn addGestureRecognizer:style];
+    UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(resizeClock:)];
+    [self addGestureRecognizer:pinch];
+    UILongPressGestureRecognizer *background = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(changeBackground:)];
+    [self.digits setUserInteractionEnabled:YES];
+    [self.digits addGestureRecognizer:background];
+    self.playBtn.accessibilityLabel = @"Iniciar ou pausar";
+    self.resetBtn.accessibilityLabel = @"Reiniciar";
+    self.tintBtn.accessibilityLabel = @"Cor; segure para mudar fonte";
     [self applyTint];
     [self redraw];
     return self;
@@ -889,8 +954,9 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
 
 - (UIButton *)roundButton:(NSString *)title x:(CGFloat)x action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    b.frame = CGRectMake(x, 66, 30, 30);
-    b.layer.cornerRadius = 15;
+    b.frame = CGRectMake(x, 61, 36, 36);
+    b.layer.cornerRadius = 18;
+    b.backgroundColor = [UIColor colorWithWhite:0.15 alpha:1];
     b.layer.borderWidth = 1;
     b.layer.borderColor = [UIColor colorWithWhite:0.4 alpha:1.0].CGColor;
     b.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -911,6 +977,9 @@ forControlEvents:UIControlEventTouchUpInside];
     if (i == 2) {
         return [UIColor colorWithRed:0.55 green:0.82 blue:1.0 alpha:1.0];
     }
+    if (i == 3) return P14Accent();
+    if (i == 4) return [UIColor systemGreenColor];
+    if (i == 5) return [UIColor systemOrangeColor];
     return [UIColor whiteColor];
 }
 
@@ -949,15 +1018,36 @@ forControlEvents:UIControlEventTouchUpInside];
 }
 
 - (void)onTint {
-    self.tint = (self.tint + 1) % 3;
+    self.tint = (self.tint + 1) % 6;
     [self applyTint];
 }
 
+- (void)changeFont:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    self.fontIndex = (self.fontIndex+1)%5;
+    NSArray *names = @[@"Menlo-Regular", @"Georgia", @"AvenirNext-DemiBold", @"CourierNewPS-BoldMT", @"HelveticaNeue-Light"];
+    self.digits.font = [UIFont fontWithName:names[self.fontIndex] size:39] ?: [UIFont monospacedDigitSystemFontOfSize:39 weight:UIFontWeightRegular];
+    [self.digits setNeedsDisplay];
+}
+- (void)changeBackground:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    self.backgroundIndex = (self.backgroundIndex+1)%3;
+    self.backgroundColor = self.backgroundIndex == 1 ? [UIColor colorWithWhite:0.20 alpha:0.94] : (self.backgroundIndex == 2 ? [UIColor colorWithWhite:0 alpha:0.45] : UIColor.blackColor);
+}
+- (void)resizeClock:(UIPinchGestureRecognizer *)g {
+    CGFloat scale = MAX(0.60, MIN(1.35, self.transform.a * g.scale));
+    self.transform = CGAffineTransformMakeScale(scale,scale);
+    g.scale=1;
+    if (self.superview) {
+        CGRect b=self.superview.bounds; CGFloat hw=CGRectGetWidth(self.frame)/2, hh=CGRectGetHeight(self.frame)/2;
+        self.center=CGPointMake(MAX(hw,MIN(self.center.x,CGRectGetWidth(b)-hw)),MAX(hh,MIN(self.center.y,CGRectGetHeight(b)-hh)));
+    }
+}
 - (void)onDrag:(UIPanGestureRecognizer *)g {
     UIView *host = self.superview;
     CGPoint d = [g translationInView:host];
-    CGFloat hw = self.bounds.size.width / 2;
-    CGFloat hh = self.bounds.size.height / 2;
+    CGFloat hw = self.frame.size.width / 2;
+    CGFloat hh = self.frame.size.height / 2;
     CGFloat x = self.center.x + d.x;
     CGFloat y = self.center.y + d.y;
     x = fmax(hw, fmin(x, host.bounds.size.width - hw));
@@ -982,7 +1072,7 @@ forControlEvents:UIControlEventTouchUpInside];
     long long m = (sec / 60) % 60;
     long long h = sec / 3600;
     self.digits.text =
-        [NSString stringWithFormat:@"%02lld: %02lld: %02lld. %lld",
+        [NSString stringWithFormat:@"%02lld:%02lld:%02lld.%lld",
          h, m, s, d];
 }
 
@@ -1179,6 +1269,10 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
 
         UITapGestureRecognizer *tap =
             [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onTap:)];
+        UITapGestureRecognizer *resetTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onResetTap:)];
+        resetTap.numberOfTapsRequired = 2;
+        [tap requireGestureRecognizerToFail:resetTap];
+        [self addGestureRecognizer:resetTap];
         [self addGestureRecognizer:tap];
 
         UIPanGestureRecognizer *pan =
@@ -1209,8 +1303,8 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
         self.label.frame = CGRectMake(10, 24, w - 20, h - 30);
         self.modeButton.frame = CGRectMake(w - 36, 2, 34, 34);
     } else {
-        self.label.frame = CGRectMake(46, -9, w - 92, 38);
-        self.modeButton.frame = CGRectMake(w - 46, -12, 44, 44);
+        self.label.frame = CGRectMake(30, 0, w - 60, h);
+        self.modeButton.frame = CGRectMake(w - 36, 0, 34, h);
     }
 }
 
@@ -1225,13 +1319,13 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
 
 - (void)refreshAppearance {
     // Bicolor: fundo cinza, fontes brancas
-    self.backgroundColor = P14DSDigitalGray();
+    self.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.96];
     self.label.textColor = UIColor.whiteColor;
     if (self.mode == P14DSDigitalModeBox) {
-        self.layer.cornerRadius = 26;
-        self.label.font = [self timerFontOfSize:58];
+        self.layer.cornerRadius = 20;
+        self.label.font = [self timerFontOfSize:54];
     } else {
-        self.layer.cornerRadius = 10;
+        self.layer.cornerRadius = 14;
         self.label.font = [self timerFontOfSize:32];
     }
     [self refreshStateColors];
@@ -1274,7 +1368,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
         size = CGSizeMake(190, 100);
         tf = CGAffineTransformMakeScale(self.boxScale, self.boxScale);
     } else {
-        size = CGSizeMake(MAX(200, hb.size.width - 36), 20);
+        size = CGSizeMake(MAX(180, MIN(300, hb.size.width - 36)), 32);
         tf = CGAffineTransformIdentity;
     }
 
@@ -1380,9 +1474,11 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
     switch (self.state) {
         case P14DSDigitalStateIdle:    [self start]; break;
         case P14DSDigitalStateRunning: [self pause]; break;
-        case P14DSDigitalStatePaused:  [self reset]; break;
+        case P14DSDigitalStatePaused:  [self start]; break;
     }
 }
+
+- (void)onResetTap:(UITapGestureRecognizer *)g { [self reset]; }
 
 - (void)onPan:(UIPanGestureRecognizer *)g {
     UIView *host = self.superview;
@@ -1664,9 +1760,9 @@ static const CGFloat kP14PipPad = 12.0;
 
 - (CGSize)cardSizeForMode:(P14PipMode)m {
     switch (m) {
-        case P14PipModeSquare: return CGSizeMake(120, 120);
-        case P14PipModeWide:   return CGSizeMake(200, 58);
-        default:           return CGSizeMake(150, 38);
+        case P14PipModeSquare: return CGSizeMake(136, 112);
+        case P14PipModeWide:   return CGSizeMake(208, 62);
+        default:           return CGSizeMake(158, 42);
     }
 }
 
@@ -1726,7 +1822,9 @@ static const CGFloat kP14PipPad = 12.0;
 
     // Cartão branco
     self.card = [[UIView alloc] initWithFrame:CGRectMake(0, kP14PipPad, cs.width, cs.height)];
-    self.card.backgroundColor = UIColor.whiteColor;
+    self.card.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.98];
+    self.card.layer.borderWidth = 0.75;
+    self.card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
     self.card.layer.cornerRadius = [self radiusForMode:self.mode];
     if (@available(iOS 13.0, *)) self.card.layer.cornerCurve = kCACornerCurveContinuous;
     self.card.layer.shadowColor = UIColor.blackColor.CGColor;
@@ -1738,7 +1836,8 @@ static const CGFloat kP14PipPad = 12.0;
     // Texto
     self.label = [[UILabel alloc] initWithFrame:CGRectInset(self.card.bounds, 6, 4)];
     self.label.textAlignment = NSTextAlignmentCenter;
-    self.label.textColor = [UIColor colorWithRed:0.11 green:0.15 blue:0.26 alpha:1.0];
+    self.label.textColor = UIColor.whiteColor;
+    self.label.numberOfLines = 2;
     self.label.adjustsFontSizeToFitWidth = YES;
     self.label.minimumScaleFactor = 0.4;
     self.label.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
@@ -1748,7 +1847,8 @@ static const CGFloat kP14PipPad = 12.0;
     // Botão de trocar modo
     self.modeButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.modeButton.frame = CGRectMake(cs.width + kP14PipPad - 26, 0, 26, 26);
-    self.modeButton.backgroundColor = [UIColor colorWithRed:0.72 green:0.24 blue:0.85 alpha:1.0];
+    self.modeButton.backgroundColor = P14Accent();
+    self.modeButton.accessibilityLabel = @"Trocar formato do cronômetro";
     self.modeButton.layer.cornerRadius = 13;
     self.modeButton.tintColor = UIColor.whiteColor;
     if (@available(iOS 13.0, *)) {
@@ -1835,7 +1935,7 @@ static const CGFloat kP14PipPad = 12.0;
     NSInteger h  = totalMs / 3600000;
 
     if (self.mode == P14PipModeSquare) {
-        self.label.text = [NSString stringWithFormat:@"%02ld:%02ld:%02ld.%03ld", (long)h, (long)m, (long)s, (long)ms];
+        self.label.text = [NSString stringWithFormat:@"%02ld:%02ld:%02ld\n.%03ld", (long)h, (long)m, (long)s, (long)ms];
     } else {
         // Minutos:segundos.milissegundos — sem campo de horas.
         NSInteger totalMinutes = totalMs / 60000;
@@ -1872,6 +1972,11 @@ static const CGFloat kP14PipPad = 12.0;
         self.card.layer.cornerRadius = radius;
         self.label.frame = CGRectInset(self.card.bounds, 6, 4);
         self.label.font = font;
+        CGRect b = self.holder.superview.bounds;
+        CGRect f = self.holder.frame;
+        f.origin.x = MAX(0, MIN(f.origin.x, CGRectGetWidth(b)-CGRectGetWidth(f)));
+        f.origin.y = MAX(0, MIN(f.origin.y, CGRectGetHeight(b)-CGRectGetHeight(f)));
+        self.holder.frame = f;
         self.modeButton.frame = CGRectMake(cs.width + kP14PipPad - 26, 0, 26, 26);
     };
 
@@ -1985,7 +2090,8 @@ static NSString *const kP14VTimerFontLabels[8] = {
 };
 
 static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
-    NSString *name = kP14VTimerFontNames[(NSUInteger)index % 8];
+    if (index < 0 || index >= 8) index = 2;
+    NSString *name = kP14VTimerFontNames[index];
     UIFont *font = [UIFont fontWithName:name size:size];
     if (font) return font;
     if (@available(iOS 13.0, *)) {
@@ -2080,9 +2186,9 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
     self = [super initWithFrame:frame];
     if (!self) return nil;
 
-    self.backgroundIndex = 0; // preto
-    self.fontColorIndex = 0;  // branco
-    self.fontIndex = 2;       // Avenir Next; fallback automático do sistema
+    _backgroundIndex = 0;
+    _fontColorIndex = 0;
+    _fontIndex = 2; // Do not invoke appearance setters until all views exist.
 
     // Container no mesmo espírito visual dos outros cronômetros: cartão
     // arredondado com borda sutil, sombra leve.
@@ -2164,7 +2270,9 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
     // Não deixa os gestos do cartão interceptarem Iniciar, Reiniciar,
     // Configurações nem os controles dentro do painel de aparência.
-    if ([touch.view isKindOfClass:UIControl.class]) return NO;
+    for (UIView *v = touch.view; v && v != self; v = v.superview) {
+        if ([v isKindOfClass:UIControl.class]) return NO;
+    }
     return YES;
 }
 
@@ -2248,6 +2356,7 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
 #pragma mark Aparência (cores, fonte e foto)
 
 - (void)applyAppearance {
+    if (!self.container || !self.minutePill || !self.secondPill || !self.msLabel || !self.startPauseButton || !self.resetButton) return;
     BOOL hasPhoto = (self.photoView.image != nil);
     self.container.backgroundColor = hasPhoto ? UIColor.clearColor : P14VTimerBackgroundColor(self.backgroundIndex);
 
@@ -2441,6 +2550,7 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
     } else {
         // iOS 13: exige NSPhotoLibraryUsageDescription no Info.plist do app
         // hospedeiro; sem isso o sistema recusa o acesso.
+        if (![NSBundle.mainBundle objectForInfoDictionaryKey:@"NSPhotoLibraryUsageDescription"] || ![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) return;
         UIImagePickerController *picker = [[UIImagePickerController alloc] init];
         picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
         picker.delegate = self;
@@ -2579,6 +2689,7 @@ static void P14VTimerStart(void) {
 
     UIPanGestureRecognizer *pan =
         [[UIPanGestureRecognizer alloc] initWithTarget:card action:@selector(onPan:)];
+    pan.delegate = card;
     [card addGestureRecognizer:pan];
     [vc.view addSubview:card];
 
@@ -2876,6 +2987,7 @@ static BOOL P14WindowFromFile(UIWindow *window, NSString *file) {
 @property (nonatomic, strong) NSArray<P14Module *> *modules;
 @property (nonatomic, strong) UIImageView *icon;
 @property (nonatomic, strong) UIVisualEffectView *panel;
+@property (nonatomic, strong) UIScrollView *panelScroll;
 @property (nonatomic, strong) UILabel *toast;
 @property (nonatomic, strong) P14Window *window;
 
@@ -3021,7 +3133,7 @@ static __weak P14Menu *gMenu;
 
     self.icon.layer.cornerRadius = 14.0;
     self.icon.layer.borderWidth = 2.0;
-    self.icon.layer.borderColor = UIColor.whiteColor.CGColor;
+    self.icon.layer.borderColor = P14Accent().CGColor;
 
     UITapGestureRecognizer *tap =
         [[UITapGestureRecognizer alloc] initWithTarget:self
@@ -3115,13 +3227,13 @@ static __weak P14Menu *gMenu;
 #pragma mark Painel
 
 - (void)buildPanel {
-    CGFloat rowTop = 50.0;
+    CGFloat rowTop = 66.0;
     CGFloat footerHeight = 34.0;
     CGFloat panelHeight =
         rowTop + (P14RowHeight * self.modules.count) + footerHeight;
 
     UIBlurEffect *effect =
-        [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+        [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark];
 
     self.panel = [[UIVisualEffectView alloc] initWithEffect:effect];
     self.panel.frame = CGRectMake(0.0,
@@ -3132,10 +3244,7 @@ static __weak P14Menu *gMenu;
     self.panel.layer.cornerRadius = 18.0;
     self.panel.layer.borderWidth = 1.5;
     self.panel.layer.borderColor =
-        [UIColor colorWithRed:1.0
-                        green:0.75
-                         blue:0.10
-                        alpha:0.80].CGColor;
+        P14Accent().CGColor;
 
     self.panel.clipsToBounds = YES;
     self.panel.alpha = 0.0;
@@ -3147,24 +3256,36 @@ static __weak P14Menu *gMenu;
                                                   P14PanelWidth,
                                                   30.0)];
 
-    title.text = @"SurfVT14";
+    title.text = @"P14 MENU";
     title.textAlignment = NSTextAlignmentCenter;
     title.textColor =
-        [UIColor colorWithRed:1.0
-                        green:0.85
-                         blue:0.20
-                        alpha:1.0];
+        UIColor.whiteColor;
 
     title.font = [UIFont systemFontOfSize:20.0
                                    weight:UIFontWeightHeavy];
 
-    [self.panel.contentView addSubview:title];
+    self.panelScroll = [[UIScrollView alloc] initWithFrame:self.panel.contentView.bounds];
+    self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.panelScroll.contentSize = CGSizeMake(P14PanelWidth,panelHeight);
+    self.panelScroll.alwaysBounceVertical = NO;
+    [self.panel.contentView addSubview:self.panelScroll];
+    [self.panelScroll addSubview:title];
+    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(0,39,P14PanelWidth,18)];
+    sub.text = @"VT14  /  CRONÔMETROS E UTILITÁRIOS";
+    sub.textAlignment = NSTextAlignmentCenter;
+    sub.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+    sub.textColor = [UIColor colorWithWhite:0.72 alpha:1];
+    [self.panelScroll addSubview:sub];
 
     for (NSUInteger i = 0; i < self.modules.count; i++) {
         P14Module *module = self.modules[i];
 
         CGFloat y = rowTop + (P14RowHeight * i);
 
+        UIView *row = [[UIView alloc] initWithFrame:CGRectMake(8,y+3,P14PanelWidth-16,P14RowHeight-6)];
+        row.backgroundColor = [UIColor colorWithWhite:1 alpha:0.065];
+        row.layer.cornerRadius = 11;
+        [self.panelScroll addSubview:row];
         UILabel *label =
             [[UILabel alloc] initWithFrame:CGRectMake(16.0,
                                                       y,
@@ -3178,7 +3299,7 @@ static __weak P14Menu *gMenu;
         label.adjustsFontSizeToFitWidth = YES;
         label.minimumScaleFactor = 0.70;
 
-        [self.panel.contentView addSubview:label];
+        [self.panelScroll addSubview:label];
 
         UIButton *button =
             [UIButton buttonWithType:UIButtonTypeSystem];
@@ -3205,25 +3326,25 @@ static __weak P14Menu *gMenu;
 
         module.button = button;
 
-        [self.panel.contentView addSubview:button];
+        [self.panelScroll addSubview:button];
     }
 
-    UILabel *footer =
-        [[UILabel alloc] initWithFrame:CGRectMake(0.0,
-                                                  panelHeight - 30.0,
-                                                  P14PanelWidth,
-                                                  22.0)];
-
-    footer.text = @"discord.gg/mJdd7a5kv";
-    footer.textAlignment = NSTextAlignmentCenter;
-    footer.textColor = [UIColor colorWithWhite:0.75 alpha:1.0];
-    footer.font = [UIFont systemFontOfSize:12.0
-                                    weight:UIFontWeightMedium];
-
-    [self.panel.contentView addSubview:footer];
+    UIButton *footer = [UIButton buttonWithType:UIButtonTypeSystem];
+    footer.frame = CGRectMake(8,panelHeight-32,P14PanelWidth-16,26);
+    [footer setTitle:@"Discord · discord.gg/8rrymDSh3s" forState:UIControlStateNormal];
+    [footer setTitleColor:P14Accent() forState:UIControlStateNormal];
+    footer.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    [footer addTarget:self action:@selector(openDiscord) forControlEvents:UIControlEventTouchUpInside];
+    [self.panelScroll addSubview:footer];
     [self.view addSubview:self.panel];
 
     [self refreshButtons];
+}
+
+
+- (void)openDiscord {
+    NSURL *url = [NSURL URLWithString:@"https://discord.gg/8rrymDSh3s"];
+    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
 }
 
 - (void)updatePanelVisibilityAnimated:(BOOL)animated {
@@ -3270,6 +3391,8 @@ static __weak P14Menu *gMenu;
     [super viewDidLayoutSubviews];
 
     if (self.panel) {
+        CGFloat available = MAX(120, CGRectGetHeight(self.view.bounds) - self.view.safeAreaInsets.top - self.view.safeAreaInsets.bottom - 20);
+        self.panel.bounds = CGRectMake(0,0,P14PanelWidth,MIN(self.panelScroll.contentSize.height,available));
         self.panel.center =
             CGPointMake(CGRectGetMidX(self.view.bounds),
                         CGRectGetMidY(self.view.bounds));
@@ -3423,10 +3546,7 @@ static __weak P14Menu *gMenu;
                     forState:UIControlStateNormal];
 
             button.backgroundColor =
-                [UIColor colorWithRed:0.85
-                                green:0.20
-                                 blue:0.20
-                                alpha:1.0];
+                [UIColor colorWithWhite:0.27 alpha:1];
 
             button.enabled = YES;
         } else {
@@ -3434,10 +3554,7 @@ static __weak P14Menu *gMenu;
                     forState:UIControlStateNormal];
 
             button.backgroundColor =
-                [UIColor colorWithRed:0.15
-                                green:0.65
-                                 blue:0.30
-                                alpha:1.0];
+                P14Accent();
 
             button.enabled = YES;
         }
