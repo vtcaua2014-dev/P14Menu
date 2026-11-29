@@ -1,10 +1,5 @@
 #!/bin/bash
 set -euo pipefail
-device=$(xcrun simctl list -j devices available | python3 -c '
-import json,sys
-devices=json.load(sys.stdin)["devices"]
-print(next(d["udid"] for runtime in reversed(sorted(devices)) if ".iOS-" in runtime for d in devices[runtime] if d["name"].startswith("iPhone")))')
-xcrun simctl boot "$device" || xcrun simctl list devices booted | grep -F "$device"
 bash scripts/build.sh iphonesimulator
 app=build/Smoke.app
 mkdir -p "$app/Frameworks"
@@ -21,6 +16,11 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios15.0-simulator" 
   -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" -fobjc-arc \
   -framework Foundation -framework UIKit Tests/Smoke.m -o "$app/Smoke"
 codesign -s - -f "$app"
+device=$(xcrun simctl list -j devices available | python3 -c '
+import json,sys
+devices=json.load(sys.stdin)["devices"]
+print(next(d["udid"] for runtime in reversed(sorted(devices)) if ".iOS-" in runtime for d in devices[runtime] if d["name"].startswith("iPhone")))')
+xcrun simctl boot "$device" || xcrun simctl list devices booted | grep -F "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" studio.vt14.smoke

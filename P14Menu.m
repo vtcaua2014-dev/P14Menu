@@ -19,6 +19,7 @@
 #import <mach-o/loader.h>
 #import <stdatomic.h>
 #import <stdbool.h>
+#import <TargetConditionals.h>
 #import <os/lock.h>
 
 static NSString *const P14BuildVersion = @"1.0";
@@ -1743,6 +1744,8 @@ static _Atomic(bool) p14Sampling;
 static __weak CAMetalLayer *p14ObservedLayer;
 static NSUInteger p14SampleEpoch, p14PresentedCount;
 static double p14PresentedTime;
+// The simulator SDK omits MTLDrawable presentation timestamps.
+#if !TARGET_OS_SIMULATOR
 typedef id<CAMetalDrawable> (*P14AcquireDrawable)(CAMetalLayer *, SEL);
 static P14AcquireDrawable p14Acquire;
 
@@ -1767,6 +1770,7 @@ static id<CAMetalDrawable> P14ObserveDrawable(CAMetalLayer *layer, SEL selector)
     }
     return drawable;
 }
+#endif
 static void P14SelectLayer(CAMetalLayer *layer) {
     os_unfair_lock_lock(&p14SampleLock);
     if (!layer || p14ObservedLayer != layer) {
@@ -1812,6 +1816,9 @@ __attribute__((objc_runtime_name("VT14V1_P14FPSView")))
     self.usingMetal = metal;
 }
 - (void)discover {
+#if TARGET_OS_SIMULATOR
+    return; // Expose the measured display-link cadence in simulator builds.
+#else
     CGFloat area = 0;
     CAMetalLayer *candidate = nil;
     NSArray *windows = self.window.windowScene ? self.window.windowScene.windows : UIApplication.sharedApplication.windows;
@@ -1831,6 +1838,7 @@ __attribute__((objc_runtime_name("VT14V1_P14FPSView")))
         });
     }
     P14SelectLayer(candidate);
+#endif
 }
 - (void)clamp {
     UIView *host = self.superview;
