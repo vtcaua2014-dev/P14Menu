@@ -49,7 +49,7 @@ static void Run(UIViewController *menu) {
                 live = Find(w,@"VT14V1_P14LiveView"); if (live) break;
             }
             Require(live != nil,@"LiveSplit absent");
-            Require(CGRectGetWidth(live.bounds)<=160 && CGRectGetHeight(live.bounds)<=44,@"LiveSplit is not compact");
+            Require(live.bounds.size.width<=160 && live.bounds.size.height<=44,@"LiveSplit is not compact");
             for (UIView *v in live.subviews) Require(![v isKindOfClass:UIButton.class],@"Unexpected LiveSplit controls");
             ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"toggleRun"));
             Require([[live valueForKey:@"state"] integerValue]==1,@"LiveSplit failed to start");
