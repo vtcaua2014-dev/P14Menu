@@ -1,4 +1,4 @@
-// P14Menu v1.1 · UIKit overlays for iPhone. Build using scripts/build.sh.
+// P14Menu v1.2 · UIKit overlays for iPhone. Build using scripts/build.sh.
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
@@ -20,9 +20,10 @@
 #import <stdatomic.h>
 #import <stdbool.h>
 #import <TargetConditionals.h>
+#import <mach/mach_time.h>
 #import <os/lock.h>
 
-static NSString *const P14BuildVersion = @"1.1";
+static NSString *const P14BuildVersion = @"1.2";
 static NSString *const P14Commit = @P14_COMMIT;
 
 static NSString *P14LoadedIdentity(void) {
@@ -284,6 +285,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 @property (nonatomic, strong) UILabel *sizeValueLabel, *roundValueLabel;
 @property (nonatomic, strong) NSTimer *ticker, *dimTimer;
 @property (nonatomic) BOOL rolling, showMS, autoDim;
+@property (nonatomic) CFTimeInterval lastTap;
 @property (nonatomic) CGFloat opacity;
 @property (nonatomic, assign) BOOL running;
 @property (nonatomic, assign) CFTimeInterval startTime;
@@ -320,6 +322,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 #pragma mark Montagem
 
 - (void)start {
+    self.lastTap=0;
     if (self.window) return;
 
     CGRect screen = [UIScreen mainScreen].bounds;
@@ -397,14 +400,12 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     self.container.bounds = CGRectMake(0,0,116,self.showMS ? 48 : 29);
     [self wakeClock];
     UITapGestureRecognizer *single = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onSingleTap)];
-    UITapGestureRecognizer *dbl = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onDoubleTap)];
-    dbl.numberOfTapsRequired = 2;
-    [single requireGestureRecognizerToFail:dbl];
+
     UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(onLongPress:)];
     lp.minimumPressDuration = 0.6;
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onPan:)];
     [self.container addGestureRecognizer:single];
-    [self.container addGestureRecognizer:dbl];
+
     [self.container addGestureRecognizer:lp];
     [self.container addGestureRecognizer:pan];
 }
@@ -524,7 +525,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
         else        { p.backgroundColor = c; }
     }
     if (isText) self.msLabel.textColor = c;
-    [self haptic];
+    
 }
 
 - (void)sizeChanged:(UISlider *)s {
@@ -580,25 +581,24 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 
 #pragma mark Gestos
 
-- (void)haptic {
-    UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
-    [g impactOccurred];
-}
 
 - (void)onSingleTap {
+    CFTimeInterval now=CACurrentMediaTime();
+    BOOL reset=self.lastTap>0 && now-self.lastTap<=0.28;
+    self.lastTap=reset?0:now;
     [self wakeClock];
-    if (self.running) [self pause]; else [self resume];
-    [self haptic];
+    if (reset) [self reset]; else if (self.running) [self pause]; else [self resume];
+    
 }
 
 - (void)onDoubleTap {
     [self wakeClock];
     [self reset];
-    [self haptic];
+    
 }
 
 - (void)onLongPress:(UILongPressGestureRecognizer *)g {
-    if (g.state == UIGestureRecognizerStateBegan) { [self haptic]; [self openSettings]; }
+    if (g.state == UIGestureRecognizerStateBegan) {  [self openSettings]; }
 }
 
 - (void)onPan:(UIPanGestureRecognizer *)g {
@@ -621,6 +621,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     [self.ticker invalidate];
     self.ticker = [NSTimer timerWithTimeInterval:1.0 / 30.0 repeats:YES block:^(NSTimer *t) { [self render]; }];
     [[NSRunLoop mainRunLoop] addTimer:self.ticker forMode:NSRunLoopCommonModes];
+    [self render];
 }
 
 - (void)pause {
@@ -1866,6 +1867,7 @@ __attribute__((objc_runtime_name("VT14V1_P14PipFloat")))
 @property (nonatomic, strong) CADisplayLink *link;
 @property (nonatomic, assign) P14PipMode mode;
 @property (nonatomic, assign) BOOL running;
+@property (nonatomic) CFTimeInterval lastTap;
 @property (nonatomic, assign) CFTimeInterval startTime;
 @property (nonatomic, assign) CFTimeInterval accumulated;
 + (instancetype)shared;
@@ -1921,6 +1923,7 @@ static const CGFloat kP14PipPad = 12.0;
 
 - (void)setup {
     if (self.window) return;
+    self.lastTap=0;
     self.mode = [NSUserDefaults.standardUserDefaults objectForKey:@"VT14.PiP.Mode"] ? [NSUserDefaults.standardUserDefaults integerForKey:@"VT14.PiP.Mode"]%P14PipModeCount : P14PipModeWide;
 
     UIWindowScene *scene = [self activeScene];
@@ -1986,13 +1989,11 @@ static const CGFloat kP14PipPad = 12.0;
     [self.holder addSubview:self.modeButton];
 
     // Gestos: 1 toque = iniciar/pausar, 2 toques = reiniciar
-    UITapGestureRecognizer *doubleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onDoubleTap)];
-    doubleTap.numberOfTapsRequired = 2;
-    [self.card addGestureRecognizer:doubleTap];
+
 
     UITapGestureRecognizer *singleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onSingleTap)];
     singleTap.numberOfTapsRequired = 1;
-    [singleTap requireGestureRecognizerToFail:doubleTap];
+
     [self.card addGestureRecognizer:singleTap];
 
     // Arrastar
@@ -2112,18 +2113,17 @@ static const CGFloat kP14PipPad = 12.0;
 
 #pragma mark - Gestos
 
-- (void)haptic {
-    UIImpactFeedbackGenerator *g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
-    [g impactOccurred];
-}
 
 - (void)onSingleTap {
-    [self haptic];
-    if (self.running) [self pause]; else [self start];
+    CFTimeInterval now=CACurrentMediaTime();
+    BOOL reset=self.lastTap>0 && now-self.lastTap<=0.28;
+    self.lastTap=reset?0:now;
+    if (reset) [self reset]; else if (self.running) [self pause]; else [self start];
+    [self refresh];
 }
 
 - (void)onDoubleTap {
-    [self haptic];
+    
     [self reset];
 }
 
@@ -2287,6 +2287,7 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
 
 @property (nonatomic, strong) UIView *container;
 @property (nonatomic, strong) UIImageView *photoView;
+@property (nonatomic, strong) P14VTimerPill *hourPill;
 @property (nonatomic, strong) P14VTimerPill *minutePill;
 @property (nonatomic, strong) P14VTimerPill *secondPill;
 @property (nonatomic, strong) UILabel *msLabel;
@@ -2334,6 +2335,9 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     self.photoView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.container addSubview:self.photoView];
 
+    self.hourPill = [[P14VTimerPill alloc] initWithCaption:@"h"];
+    self.hourPill.layer.cornerRadius=7;
+    [self.container addSubview:self.hourPill];
     self.minutePill = [[P14VTimerPill alloc] initWithCaption:@"min"];
     self.secondPill = [[P14VTimerPill alloc] initWithCaption:@"seg"];
     [self.container addSubview:self.minutePill];
@@ -2418,12 +2422,11 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     self.photoView.frame = self.container.bounds;
 
     CGFloat w = self.container.bounds.size.width;
-    CGFloat pillW = (w - 8 * 3) / 2.0;
-    CGFloat pillH = 42;
-
-    self.minutePill.frame = CGRectMake(8, 25, pillW, pillH);
-    self.secondPill.frame = CGRectMake(16 + pillW, 25, pillW, pillH);
-    self.msLabel.frame = CGRectMake(0, 68, w, 14);
+    CGFloat hourW=26, gap=5, pillW=(w-16-hourW-2*gap)/2;
+    self.hourPill.frame=CGRectMake(8,34,hourW,32);
+    self.minutePill.frame=CGRectMake(8+hourW+gap,25,pillW,42);
+    self.secondPill.frame=CGRectMake(8+hourW+2*gap+pillW,25,pillW,42);
+    self.msLabel.frame=CGRectMake(8,69,w-16,14);
 
     CGFloat buttonsY = 86;
     CGFloat buttonW = (w - 8 * 3) / 2.0;
@@ -2472,7 +2475,9 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     NSInteger totalMs = (NSInteger)([self elapsed] * 1000.0);
     NSInteger ms = totalMs % 1000;
     NSInteger s  = (totalMs / 1000) % 60;
-    NSInteger m  = totalMs / 60000;
+    NSInteger m  = (totalMs / 60000) % 60;
+    NSInteger h = totalMs / 3600000;
+    self.hourPill.numberLabel.text=[NSString stringWithFormat:@"%02ld",(long)h];
     self.minutePill.numberLabel.text = [NSString stringWithFormat:@"%02ld", (long)m];
     self.secondPill.numberLabel.text = [NSString stringWithFormat:@"%02ld", (long)s];
     self.msLabel.text = [NSString stringWithFormat:@".%03ld", (long)ms];
@@ -2485,7 +2490,7 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
 #pragma mark Aparência (cores, fonte e foto)
 
 - (void)applyAppearance {
-    if (!self.container || !self.minutePill || !self.secondPill || !self.msLabel || !self.startPauseButton || !self.resetButton) return;
+    if (!self.container || !self.hourPill || !self.minutePill || !self.secondPill || !self.msLabel || !self.startPauseButton || !self.resetButton) return;
     BOOL hasPhoto = (self.photoView.image != nil);
     self.container.backgroundColor = hasPhoto ? UIColor.clearColor : P14VTimerBackgroundColor(self.backgroundIndex);
 
@@ -2496,10 +2501,11 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     // para os números continuarem legíveis por cima da imagem.
     UIColor *pillBg = hasPhoto ? [UIColor colorWithWhite:0.0 alpha:0.42] : (self.fontColorIndex==1 ? UIColor.whiteColor : [UIColor colorWithWhite:0.12 alpha:1]);
 
-    for (P14VTimerPill *pill in @[self.minutePill, self.secondPill]) {
+    for (P14VTimerPill *pill in @[self.hourPill, self.minutePill, self.secondPill]) {
         pill.backgroundColor = pillBg;
         pill.numberLabel.textColor = fontColor;
-        pill.numberLabel.font = font;
+        pill.numberLabel.font = pill==self.hourPill ? P14VTimerFontAtIndex(self.fontIndex,12) : font;
+        pill.captionLabel.textColor=[fontColor colorWithAlphaComponent:0.68];
     }
 
     self.msLabel.textColor = fontColor;
@@ -2788,6 +2794,97 @@ static void P14VTimerStop(void) {
 }
 
 
+#pragma mark - Floating Stopwatch
+
+__attribute__((objc_runtime_name("VT14V1_P14FloatingStopwatch")))
+@interface P14FloatingStopwatch : UIView
+@property(nonatomic,strong) UILabel *digits;
+@property(nonatomic,strong) CADisplayLink *link;
+@property(nonatomic) BOOL running, digital;
+@property(nonatomic) CFTimeInterval startTime, accumulated, lastTap;
+@end
+@implementation P14FloatingStopwatch
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self=[super initWithFrame:frame])) return nil;
+    self.backgroundColor=[UIColor colorWithRed:0.26 green:0.66 blue:0.59 alpha:0.79];
+    self.layer.cornerRadius=3;
+    self.layer.masksToBounds=YES;
+    self.digits=P14Label(self,CGRectInset(self.bounds,5,0),[UIFont monospacedDigitSystemFontOfSize:22 weight:UIFontWeightLight],NSTextAlignmentCenter);
+    self.digits.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    self.digits.minimumScaleFactor=0.50;
+    self.digital=[NSUserDefaults.standardUserDefaults boolForKey:@"VT14.Stopwatch.Digital"];
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap)]];
+    [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
+    UILongPressGestureRecognizer *style=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(style:)];
+    style.minimumPressDuration=0.45; [self addGestureRecognizer:style];
+    self.accessibilityLabel=@"Floating Stopwatch. Um toque inicia ou pausa, dois zeram, segure para trocar a fonte.";
+    [self applyFont]; [self render:nil]; return self;
+}
+- (CFTimeInterval)elapsed { return self.accumulated+(self.running?CACurrentMediaTime()-self.startTime:0); }
+- (void)applyFont {
+    UIFont *font=nil;
+    if(self.digital) {
+        P14DSDigitalLoadFont();
+        if(gP14DSDigitalFontName) font=[UIFont fontWithName:gP14DSDigitalFontName size:26];
+    }
+    self.digits.font=font?:[UIFont monospacedDigitSystemFontOfSize:22 weight:UIFontWeightLight];
+}
+- (void)style:(UILongPressGestureRecognizer *)g {
+    if(g.state!=UIGestureRecognizerStateBegan) return;
+    self.digital=!self.digital;
+    [NSUserDefaults.standardUserDefaults setBool:self.digital forKey:@"VT14.Stopwatch.Digital"];
+    [self applyFont]; [self render:nil];
+}
+- (void)tap {
+    CFTimeInterval now=CACurrentMediaTime();
+    if(self.lastTap>0 && now-self.lastTap<=0.28) {
+        self.lastTap=0; self.running=NO; self.accumulated=0; [self invalidate]; [self render:nil]; return;
+    }
+    self.lastTap=now;
+    if(self.running) {
+        self.accumulated=self.elapsed; self.running=NO; [self invalidate];
+    } else {
+        self.startTime=now; self.running=YES;
+        self.link=[CADisplayLink displayLinkWithTarget:self selector:@selector(render:)];
+        self.link.preferredFramesPerSecond=60;
+        [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    }
+    [self render:nil];
+}
+- (void)render:(CADisplayLink *)sender {
+    long long cs=(long long)(MAX(0,self.elapsed)*100);
+    long long h=cs/360000,m=cs/6000%60,sec=cs/100%60;
+    self.digits.text=h ? [NSString stringWithFormat:@"%lld:%02lld:%02lld:%02lld",h,m,sec,cs%100] : [NSString stringWithFormat:@"%02lld:%02lld:%02lld",m,sec,cs%100];
+    CGFloat w=h?150:112;
+    if(fabs(self.bounds.size.width-w)>0.5) { self.bounds=CGRectMake(0,0,w,32); [self clamp]; }
+}
+- (void)clamp {
+    if(!self.superview) return;
+    CGRect b=UIEdgeInsetsInsetRect(self.superview.bounds,self.superview.safeAreaInsets);
+    CGRect f=self.frame;
+    f.origin.x=MAX(CGRectGetMinX(b),MIN(f.origin.x,CGRectGetMaxX(b)-f.size.width));
+    f.origin.y=MAX(CGRectGetMinY(b),MIN(f.origin.y,CGRectGetMaxY(b)-f.size.height)); self.frame=f;
+}
+- (void)drag:(UIPanGestureRecognizer *)g {
+    if(!self.superview) return;
+    CGPoint d=[g translationInView:self.superview];
+    self.center=CGPointMake(self.center.x+d.x,self.center.y+d.y);
+    [g setTranslation:CGPointZero inView:self.superview]; [self clamp];
+}
+- (void)invalidate { [self.link invalidate]; self.link=nil; }
+@end
+static P14FloatingStopwatch *gFloatingStopwatch;
+static void P14StopwatchStart(void) {
+    UIView *host=p14TimerHost;
+    if(!host.window || gFloatingStopwatch) return;
+    CGRect b=UIEdgeInsetsInsetRect(host.bounds,host.safeAreaInsets);
+    gFloatingStopwatch=[[P14FloatingStopwatch alloc] initWithFrame:CGRectMake(CGRectGetMidX(b)-56,CGRectGetMinY(b)+24,112,32)];
+    [host insertSubview:gFloatingStopwatch atIndex:0];
+}
+static void P14StopwatchStop(void) {
+    [gFloatingStopwatch invalidate]; [gFloatingStopwatch removeFromSuperview]; gFloatingStopwatch=nil;
+}
+
 #pragma mark - AutoBoost (toques automáticos na área do boost)
 
 static P14Window *gAutoBoostWindow;
@@ -2795,73 +2892,100 @@ static UIButton *gAutoBoostButton;
 static BOOL gAutoBoostBusy = NO;
 static NSUInteger gAutoBoostSequence = 0;
 
-// Usa seletores privados dinamicamente para não exigir headers privados no build.
-// Em iOS diferentes, a injeção de eventos pode ser bloqueada pelo sistema.
-static void P14AutoBoostSendTap(CGPoint pointInScreen) {
-    UIApplication *app = UIApplication.sharedApplication;
-    UIWindow *targetWindow = nil;
-
-    for (UIScene *scene in app.connectedScenes) {
-        if (![scene isKindOfClass:UIWindowScene.class]) continue;
-        UIWindowScene *ws = (UIWindowScene *)scene;
-        if (ws.activationState != UISceneActivationStateForegroundActive) continue;
-        for (UIWindow *candidate in ws.windows) {
-            if (!candidate.hidden && candidate.alpha > 0.01 &&
-                candidate != gAutoBoostWindow && candidate.windowLevel < UIWindowLevelAlert) {
-                if (!targetWindow || candidate.isKeyWindow) targetWindow = candidate;
-                if (candidate.isKeyWindow) break;
-            }
-        }
-        if (targetWindow) break;
-    }
-    if (!targetWindow) return;
-
-    CGPoint localPoint = [targetWindow convertPoint:pointInScreen fromWindow:nil];
-    Class touchClass = NSClassFromString(@"UITouch");
-    if (!touchClass) return;
-
-    id touch = [[touchClass alloc] init];
-    SEL setWindow = NSSelectorFromString(@"_setWindow:");
-    SEL setView = NSSelectorFromString(@"_setView:");
-    SEL setLocation = NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
-    SEL setPhase = NSSelectorFromString(@"_setPhase:");
-    SEL setTapCount = NSSelectorFromString(@"_setTapCount:");
-    SEL setTimestamp = NSSelectorFromString(@"_setTimestamp:");
-
-    if (![touch respondsToSelector:setWindow] ||
-        ![touch respondsToSelector:setView] ||
-        ![touch respondsToSelector:setLocation] ||
-        ![touch respondsToSelector:setPhase]) return;
-
-    ((void (*)(id, SEL, id))objc_msgSend)(touch, setWindow, targetWindow);
-    UIView *hitView = [targetWindow hitTest:localPoint withEvent:nil] ?: targetWindow;
-    ((void (*)(id, SEL, id))objc_msgSend)(touch, setView, hitView);
-    ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, setLocation, localPoint, YES);
-    if ([touch respondsToSelector:setTapCount])
-        ((void (*)(id, SEL, NSUInteger))objc_msgSend)(touch, setTapCount, (NSUInteger)1);
-
-    Class eventClass = NSClassFromString(@"UIEvent");
-    id event = [[eventClass alloc] init];
-    SEL addTouch = NSSelectorFromString(@"_addTouch:forDelayedDelivery:");
-    if (![event respondsToSelector:addTouch]) return;
-
-    // A UITouch is reused for the down/up pair, as UIKit expects.
-    if ([touch respondsToSelector:setTimestamp])
-        ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTimestamp, CACurrentMediaTime());
-    ((void (*)(id, SEL, NSInteger))objc_msgSend)(touch, setPhase, 0); // UITouchPhaseBegan
-    ((void (*)(id, SEL, id, BOOL))objc_msgSend)(event, addTouch, touch, NO);
-    [app sendEvent:event];
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.012 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        id endEvent = [[eventClass alloc] init];
-        if ([touch respondsToSelector:setPhase])
-            ((void (*)(id, SEL, NSInteger))objc_msgSend)(touch, setPhase, 3); // UITouchPhaseEnded
-        if ([touch respondsToSelector:setTimestamp])
-            ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTimestamp, CACurrentMediaTime());
-        ((void (*)(id, SEL, id, BOOL))objc_msgSend)(endEvent, addTouch, touch, NO);
-        [app sendEvent:endEvent];
+// In-process UIKit events only. Optional IOKit digitizer metadata; never dispatch
+// system-wide HID events. The API is private and may be unavailable on newer iOS.
+typedef CFTypeRef (*P14FingerEventFn)(CFAllocatorRef,uint64_t,uint32_t,uint32_t,uint32_t,double,double,double,double,double,Boolean,Boolean,uint32_t);
+static P14FingerEventFn P14FingerEvent(void) {
+    static P14FingerEventFn fn; static dispatch_once_t once;
+    dispatch_once(&once,^{
+#if !TARGET_OS_SIMULATOR
+        void *handle=dlopen("/System/Library/Frameworks/IOKit.framework/IOKit",RTLD_LAZY|RTLD_LOCAL);
+        if(handle) fn=(P14FingerEventFn)dlsym(handle,"IOHIDEventCreateDigitizerFingerEvent");
+#endif
     });
+    return fn;
+}
+static SEL P14BoostSetter(id object,NSString *a,NSString *b) {
+    SEL sel=NSSelectorFromString(a);
+    if([object respondsToSelector:sel]) return sel;
+    sel=NSSelectorFromString(b);
+    return [object respondsToSelector:sel]?sel:NULL;
+}
+static BOOL P14BoostDeliver(UITouch *touch,UITouchPhase phase,CGPoint local,uint32_t identity) {
+    UIApplication *app=UIApplication.sharedApplication;
+    SEL eventSel=NSSelectorFromString(@"_touchesEvent");
+    SEL clearSel=NSSelectorFromString(@"_clearTouches");
+    SEL addSel=NSSelectorFromString(@"_addTouch:forDelayedDelivery:");
+    SEL phaseSel=P14BoostSetter(touch,@"_setPhase:",@"setPhase:");
+    SEL timeSel=P14BoostSetter(touch,@"_setTimestamp:",@"setTimestamp:");
+    if(!phaseSel || ![app respondsToSelector:eventSel]) return NO;
+    CFTypeRef hid=NULL; id event=nil;
+    @try {
+        event=((id(*)(id,SEL))objc_msgSend)(app,eventSel);
+        if(!event || ![event respondsToSelector:clearSel] || ![event respondsToSelector:addSel]) return NO;
+        ((void(*)(id,SEL,NSInteger))objc_msgSend)(touch,phaseSel,phase);
+        if(timeSel) ((void(*)(id,SEL,double))objc_msgSend)(touch,timeSel,NSProcessInfo.processInfo.systemUptime);
+        P14FingerEventFn create=P14FingerEvent();
+        BOOL down=phase==UITouchPhaseBegan;
+        if(create) hid=create(kCFAllocatorDefault,mach_absolute_time(),0,identity,3,local.x,local.y,0,0,0,down,down,0);
+        if(hid) {
+            SEL setTouchHID=P14BoostSetter(touch,@"_setHidEvent:",@"_setHIDEvent:");
+            SEL setEventHID=P14BoostSetter(event,@"_setHIDEvent:",@"_setHidEvent:");
+            if(setTouchHID) ((void(*)(id,SEL,CFTypeRef))objc_msgSend)(touch,setTouchHID,hid);
+            if(setEventHID) ((void(*)(id,SEL,CFTypeRef))objc_msgSend)(event,setEventHID,hid);
+        }
+        ((void(*)(id,SEL))objc_msgSend)(event,clearSel);
+        ((void(*)(id,SEL,id,BOOL))objc_msgSend)(event,addSel,touch,NO);
+        [app sendEvent:event];
+        return YES;
+    } @catch(NSException *e) {
+        NSLog(@"[P14Menu AutoBoost] UIKit rejected touch: %@",e.reason);
+        return NO;
+    } @finally {
+        if(event && [event respondsToSelector:clearSel]) ((void(*)(id,SEL))objc_msgSend)(event,clearSel);
+        if(hid) CFRelease(hid);
+    }
+}
+static BOOL P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint32_t identity) {
+    UIWindowScene *scene=gAutoBoostWindow.windowScene;
+    UIWindow *target=nil;
+    for(UIWindow *candidate in scene.windows) {
+        if(candidate.hidden || candidate.alpha<=0.01 || candidate==gAutoBoostWindow || [P14EmbeddedWindows() containsObject:candidate] || candidate.windowLevel>=UIWindowLevelAlert) continue;
+        if(!target || candidate.isKeyWindow) target=candidate;
+        if(candidate.isKeyWindow) break;
+    }
+    if(!target) return NO;
+    CGPoint local=[target convertPoint:pointInScreen fromWindow:gAutoBoostWindow];
+    UIView *hit=[target hitTest:local withEvent:nil];
+    if(!hit) return NO;
+    // Public target/action path for actual UIKit controls.
+    for(UIView *v=hit;v && v!=target;v=v.superview) {
+        if([v isKindOfClass:UIControl.class]) {
+            UIControl *control=(UIControl *)v;
+            if(!control.enabled) return NO;
+            [control sendActionsForControlEvents:UIControlEventTouchUpInside];
+            return YES;
+        }
+    }
+    @try {
+        UITouch *touch=[[UITouch alloc] init];
+        SEL win=P14BoostSetter(touch,@"_setWindow:",@"setWindow:");
+        SEL view=P14BoostSetter(touch,@"_setView:",@"setView:");
+        SEL location=NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
+        if(!win || !view || ![touch respondsToSelector:location]) return NO;
+        ((void(*)(id,SEL,id))objc_msgSend)(touch,win,target);
+        ((void(*)(id,SEL,id))objc_msgSend)(touch,view,hit);
+        ((void(*)(id,SEL,CGPoint,BOOL))objc_msgSend)(touch,location,local,YES);
+        SEL count=P14BoostSetter(touch,@"_setTapCount:",@"setTapCount:");
+        if(count) ((void(*)(id,SEL,NSUInteger))objc_msgSend)(touch,count,1);
+        if(!P14BoostDeliver(touch,UITouchPhaseBegan,local,identity)) return NO;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,12*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            P14BoostDeliver(touch,sequence==gAutoBoostSequence?UITouchPhaseEnded:UITouchPhaseCancelled,local,identity);
+        });
+        return YES;
+    } @catch(NSException *e) {
+        NSLog(@"[P14Menu AutoBoost] %@",e.reason); return NO;
+    }
 }
 
 static void P14AutoBoostTapButton(void);
@@ -2882,9 +3006,10 @@ static void P14AutoBoostTapButton(void) {
 
     // Desoculta o jogo por baixo do botão e toca em três pontos dentro da
     // região solicitada: X 4–45% da largura, Y 84–97% da altura.
-    UIScreen *screen = UIScreen.mainScreen;
-    CGRect bounds = screen.bounds;
-    if (gAutoBoostWindow) gAutoBoostWindow.hidden = YES;
+    CGRect bounds=gAutoBoostWindow.bounds;
+    gAutoBoostWindow.userInteractionEnabled=NO;
+    [gAutoBoostButton setTitle:@"•••" forState:UIControlStateNormal];
+    __block NSUInteger dispatched=0;
 
     CGFloat xs[] = { 0.04, 0.245, 0.45 };
     CGFloat ys[] = { 0.90, 0.905, 0.90 };
@@ -2894,13 +3019,16 @@ static void P14AutoBoostTapButton(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.040 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             if (sequence != gAutoBoostSequence || !gAutoBoostWindow) return;
-            P14AutoBoostSendTap(p);
+            if(P14AutoBoostSendTap(p,sequence,(uint32_t)(i+1))) dispatched++;
             if (i == 2) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.025 * NSEC_PER_SEC)),
                                dispatch_get_main_queue(), ^{
                     if (sequence != gAutoBoostSequence) return;
-                    if (gAutoBoostWindow) gAutoBoostWindow.hidden = NO;
+                    if (gAutoBoostWindow) gAutoBoostWindow.userInteractionEnabled=YES;
+                    [gAutoBoostButton setTitle:dispatched==3?@"BOOST":@"SEM ENVIO" forState:UIControlStateNormal];
+                    NSLog(@"[P14Menu AutoBoost] dispatched %lu/3 (not confirmation of game input)",(unsigned long)dispatched);
                     gAutoBoostBusy = NO;
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,600*NSEC_PER_MSEC),dispatch_get_main_queue(),^{ if(sequence==gAutoBoostSequence && !gAutoBoostBusy) [gAutoBoostButton setTitle:@"BOOST" forState:UIControlStateNormal]; });
                 });
             }
         });
@@ -2926,8 +3054,8 @@ static void P14AutoBoostStart(void) {
     vc.view.backgroundColor = UIColor.clearColor;
     window.rootViewController = vc;
 
-    CGFloat w = MIN(124.0, screen.size.width * 0.30);
-    CGFloat h = 44.0;
+    CGFloat w = MIN(98.0, screen.size.width * 0.30);
+    CGFloat h = 34.0;
     CGFloat x = screen.size.width * 0.04;
     CGFloat y = screen.size.height * 0.84;
     x = MIN(MAX(0, x), screen.size.width - w);
@@ -2935,12 +3063,15 @@ static void P14AutoBoostStart(void) {
 
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.frame = CGRectMake(x, y, w, h);
-    button.backgroundColor = [UIColor colorWithRed:0.95 green:0.22 blue:0.12 alpha:0.92];
-    button.layer.cornerRadius = 14.0;
-    button.layer.borderWidth = 1.0;
-    button.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.75].CGColor;
-    button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
-    [button setTitle:@"⚡ AutoBoost" forState:UIControlStateNormal];
+    button.backgroundColor=[UIColor colorWithWhite:0.07 alpha:0.92];
+    button.layer.cornerRadius=10;
+    button.layer.borderWidth=0.5;
+    button.layer.borderColor=P14RGB(0xA855F7).CGColor;
+    button.titleLabel.font=[UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+    [button setImage:[UIImage systemImageNamed:@"bolt.fill"] forState:UIControlStateNormal];
+    button.tintColor=P14RGB(0xC399FF);
+    [button setTitle:@"BOOST" forState:UIControlStateNormal];
+    button.accessibilityLabel=@"AutoBoost, três toques";
     [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     // Target mantido pela associação para continuar vivo enquanto o botão existir.
     id target = [P14AutoBoostAction new];
@@ -3173,7 +3304,10 @@ static P14Menu *gMenu;
     autoBoost.startBlock = ^{ P14AutoBoostStart(); };
     autoBoost.stopBlock = ^{ P14AutoBoostStop(); };
 
-    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost];
+    P14Module *stopwatch=P14MakeModule(@"Floating Stopwatch",nil,YES,NO);
+    stopwatch.startBlock=^{P14StopwatchStart();};
+    stopwatch.stopBlock=^{P14StopwatchStop();};
+    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch];
 
     [self buildIcon];
     [self buildPanel];
@@ -3230,7 +3364,7 @@ static P14Menu *gMenu;
     [self.icon addGestureRecognizer:pan];
 
     UILabel *versionTag = [[UILabel alloc] initWithFrame:CGRectMake(0,P14IconSize-13,P14IconSize,13)];
-    versionTag.text = @"v1.1"; versionTag.textAlignment=NSTextAlignmentCenter;
+    versionTag.text = @"v1.2"; versionTag.textAlignment=NSTextAlignmentCenter;
     versionTag.font=[UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightBold];
     versionTag.textColor=UIColor.whiteColor; versionTag.backgroundColor=P14Accent();
     [self.icon addSubview:versionTag];
@@ -3330,7 +3464,7 @@ static P14Menu *gMenu;
     brand.clipsToBounds = YES;
     [body addSubview:brand];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(74, 13, 192, 27)];
-    title.text = @"P14Menu v1.1";
+    title.text = @"P14Menu v1.2";
     title.textColor = UIColor.whiteColor;
     title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     [body addSubview:title];
@@ -3353,8 +3487,8 @@ static P14Menu *gMenu;
     self.panelScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 74, w, 426)];
     self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleWidth;
     [body addSubview:self.panelScroll];
-    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"Satella":@"arrow.up.right.square"};
-    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"AutoBoost", @"Satella"]];
+    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"Satella":@"arrow.up.right.square"};
+    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"AutoBoost", @"Satella"]];
     CGFloat y = 0;
     for (NSArray *group in groups) {
         UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(18, y, w - 36, 24)];
@@ -3409,7 +3543,7 @@ static P14Menu *gMenu;
 
 - (void)showBuildIdentity {
     NSString *details = [NSString stringWithFormat:@"Commit %@\nUUID %@\n%@", P14Commit, P14LoadedIdentity(), P14LoadedImages()];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"P14Menu v1.1" message:details preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"P14Menu v1.2" message:details preferredStyle:UIAlertControllerStyleAlert];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Copiar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         UIPasteboard.generalPasteboard.string = details;
     }]];

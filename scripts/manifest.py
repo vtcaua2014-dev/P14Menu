@@ -57,9 +57,9 @@ if __name__ == "__main__":
         classes = result["classes"]
         assert result["platform"] == 2 and result["install_name"] == "@rpath/P14Menu.dylib"
         assert result["uuid"] and commit.encode()+b"\0" in data
-        assert {"VT14V1_P14Menu","VT14V1_P14VTimerCard","VT14V1_P14LiveView","VT14V1_P14FPSView"} <= set(classes)
+        assert {"VT14V1_P14Menu","VT14V1_P14VTimerCard","VT14V1_P14LiveView","VT14V1_P14FPSView","VT14V1_P14FloatingStopwatch"} <= set(classes)
         assert len(classes) == len(set(classes)) and all(c.startswith("VT14V1_") for c in classes)
-        result.update(version="1.1", commit=commit)
+        result.update(version="1.2", commit=commit)
         result["source_sha256"] = {str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in
             map(Path, ["P14Menu.m","TitanOne.h","DSDigital.h","assets/VT14.jpg","assets/Fonts/Electrolize-Regular.ttf"])}
     print(json.dumps(result, indent=2))

@@ -29,6 +29,7 @@ static void Run(UIViewController *menu) {
         Press(button(@"VTimer"));
         UIView *card = Find(menu.view,@"VT14V1_P14VTimerCard");
         Require(card.window != nil,@"VTimer missing from host");
+        Require([card valueForKey:@"hourPill"]!=nil,@"VTimer hours missing");
         Press([card valueForKey:@"startPauseButton"]);
         Require([[card valueForKey:@"running"] boolValue],@"VTimer failed to start");
         Press([card valueForKey:@"startPauseButton"]);
@@ -40,9 +41,17 @@ static void Run(UIViewController *menu) {
         Press(button(@"VTimer"));
         Require(!card.superview && ![card valueForKey:@"link"],@"VTimer teardown failed");
     }
-    for (NSString *name in @[@"Chrono",@"Floating Clock",@"PiP Float",@"IOSTimer",@"FPS Counter",@"LiveSplit"]) {
+    for (NSString *name in @[@"Chrono",@"Floating Clock",@"Floating Stopwatch",@"PiP Float",@"IOSTimer",@"FPS Counter",@"LiveSplit"]) {
         Press(button(name));
         Require([button(name).accessibilityValue containsString:@"Ativo"],name);
+        if ([name isEqual:@"Floating Stopwatch"]) {
+            UIView *v=Find(menu.view,@"VT14V1_P14FloatingStopwatch");
+            Require(v!=nil,@"Floating Stopwatch missing");
+            ((void(*)(id,SEL))objc_msgSend)(v,NSSelectorFromString(@"tap"));
+            Require([[v valueForKey:@"running"] boolValue],@"Stopwatch failed to start");
+            ((void(*)(id,SEL))objc_msgSend)(v,NSSelectorFromString(@"tap"));
+            Require(![[v valueForKey:@"running"] boolValue] && [[v valueForKey:@"accumulated"] doubleValue]==0,@"Stopwatch double tap reset failed");
+        }
         if ([name isEqual:@"LiveSplit"]) {
             UIView *live = nil;
             for (UIWindow *w in menu.view.window.windowScene.windows) {
