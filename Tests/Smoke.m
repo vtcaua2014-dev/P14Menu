@@ -1,0 +1,95 @@
+// Exercise the compiled simulator dylib through the menu's real UIKit controls.
+#import <UIKit/UIKit.h>
+#import <dlfcn.h>
+
+static void Require(BOOL condition, NSString *message) {
+    if (!condition) [NSException raise:@"SmokeFailure" format:@"%@", message];
+}
+static UIView *Find(UIView *view, NSString *name) {
+    if ([NSStringFromClass(view.class) isEqual:name]) return view;
+    for (UIView *child in view.subviews) {
+        UIView *found = Find(child,name);
+        if (found) return found;
+    }
+    return nil;
+}
+static void Press(UIButton *button) {
+    Require(button && button.enabled, @"Missing or disabled button");
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+}
+static void Run(UIViewController *menu) {
+    NSArray *modules = [menu valueForKey:@"modules"];
+    Require(modules.count >= 8,@"Menu did not build");
+    UIButton *(^button)(NSString *) = ^UIButton *(NSString *name) {
+        for (id m in modules) if ([[m valueForKey:@"title"] isEqual:name]) return [m valueForKey:@"button"];
+        return nil;
+    };
+    for (int cycle=0; cycle<3; cycle++) {
+        Press(button(@"VTimer"));
+        UIView *card = Find(menu.view,@"VT14V1_P14VTimerCard");
+        Require(card.window != nil,@"VTimer missing from host");
+        Press([card valueForKey:@"startPauseButton"]);
+        Require([[card valueForKey:@"running"] boolValue],@"VTimer failed to start");
+        Press([card valueForKey:@"startPauseButton"]);
+        Press([card valueForKey:@"settingsButton"]);
+        Require([[card valueForKey:@"settingsPanel"] superview] != nil,@"Missing appearance panel");
+        [card setValue:@0 forKey:@"fontIndex"];
+        [card setValue:@2 forKey:@"fontColorIndex"];
+        Press([card valueForKey:@"resetButton"]);
+        Press(button(@"VTimer"));
+        Require(!card.superview && ![card valueForKey:@"link"],@"VTimer teardown failed");
+    }
+    for (NSString *name in @[@"Chrono",@"Floating Clock",@"PiP Float",@"IOSTimer",@"FPS Counter",@"LiveSplit"]) {
+        Press(button(name));
+        Require([button(name).accessibilityValue containsString:@"Ativo"],name);
+        if ([name isEqual:@"LiveSplit"]) {
+            UIView *live = nil;
+            for (UIWindow *w in menu.view.window.windowScene.windows) {
+                live = Find(w,@"VT14V1_P14LiveView"); if (live) break;
+            }
+            Require(live != nil,@"LiveSplit absent");
+            Press([live valueForKey:@"runButton"]);
+            Press([live valueForKey:@"runButton"]);
+            Press([live valueForKey:@"runButton"]);
+            for (int i=0;i<3;i++) Press([live valueForKey:@"splitButton"]);
+            Require([[NSUserDefaults.standardUserDefaults arrayForKey:@"VT14.LiveSplit.PB3"] count]==3,@"PB was not persisted");
+        }
+        Press(button(name));
+    }
+}
+@interface SmokeScene : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic,strong) UIWindow *window;
+@end
+@implementation SmokeScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window.rootViewController = [UIViewController new];
+    [self.window makeKeyAndVisible];
+    NSString *path = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/P14Menu.dylib"];
+    Require(dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL)!=NULL,@"Cannot load simulator dylib");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        NSString *result = @"PASS";
+        @try {
+            UIViewController *menu = nil;
+            for (UIWindow *w in self.window.windowScene.windows)
+                if ([NSStringFromClass(w.rootViewController.class) isEqual:@"VT14V1_P14Menu"]) menu = w.rootViewController;
+            Require(menu != nil,@"Menu missing");
+            Run(menu);
+        } @catch (NSException *e) { result = e.description; }
+        NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/result.txt"];
+        [result writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
+}
+@end
+@interface SmokeDelegate : UIResponder <UIApplicationDelegate>
+@end
+@implementation SmokeDelegate
+- (UISceneConfiguration *)application:(UIApplication *)app configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    UISceneConfiguration *config = [[UISceneConfiguration alloc] initWithName:@"Smoke" sessionRole:session.role];
+    config.delegateClass = SmokeScene.class;
+    return config;
+}
+@end
+int main(int argc, char **argv) {
+    @autoreleasepool { return UIApplicationMain(argc,argv,nil,NSStringFromClass(SmokeDelegate.class)); }
+}

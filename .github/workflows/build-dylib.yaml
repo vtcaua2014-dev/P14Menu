@@ -1,63 +1,41 @@
-name: Build P14Menu.dylib
-
+name: P14Menu v1.0
 on:
   push:
-    branches: [ main, master ]
+    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
-  build:
-    runs-on: macos-latest
-
+  device:
+    runs-on: macos-15
     steps:
-      - name: Baixar o código
-        uses: actions/checkout@v4
-
-      - name: Compilar P14Menu.dylib (arm64, iOS 13+)
-        run: |
-          mkdir -p build
-          xcrun --sdk iphoneos clang \
-            -arch arm64 \
-            -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
-            -miphoneos-version-min=13.0 \
-            -fobjc-arc \
-            -fvisibility=hidden \
-            -O2 \
-            -dynamiclib \
-            -framework UIKit \
-            -framework Foundation \
-            -framework CoreGraphics \
-            -framework QuartzCore \
-            -framework CoreText \
-            -weak_framework PhotosUI \
-            -weak_framework Photos \
-            -install_name @rpath/P14Menu.dylib \
-            -o build/P14Menu.dylib \
-            P14Menu.m
-
-      - name: Assinar
-        run: codesign -f -s - build/P14Menu.dylib
-
-      - name: Conferir o resultado
-        run: |
-          file build/P14Menu.dylib
-          ls -la build
-
-      - name: Montar pacote final
-        run: |
-          mkdir -p package
-          cp build/P14Menu.dylib package/
-          if [ -d dylibs ]; then
-            for f in dylibs/*.dylib; do
-              [ -e "$f" ] || continue
-              cp "$f" package/
-              codesign -f -s - "package/$(basename "$f")"
-            done
-          fi
-          ls -la package
-
-      - name: Enviar o .dylib
+      - uses: actions/checkout@v4
+      - name: Build and identify signed ARM64 Mach-O
+        run: bash scripts/build.sh iphoneos
+      - name: Package exact device binary
+        id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: P14Menu-dylib
-          path: package/*
+          name: P14Menu-v1.0-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/iphoneos/P14Menu.dylib
+            build/iphoneos/manifest.json
+          if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
+          path: checked
+          merge-multiple: true
+      - name: Verify downloaded binary and manifest
+        run: |
+          cmp checked/P14Menu.dylib build/iphoneos/P14Menu.dylib
+          python3 scripts/manifest.py --release checked/P14Menu.dylib > fresh.json
+          cmp checked/manifest.json fresh.json
+          codesign --verify --strict checked/P14Menu.dylib
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise UIKit module activation, transport and teardown
+        run: bash scripts/smoke.sh
