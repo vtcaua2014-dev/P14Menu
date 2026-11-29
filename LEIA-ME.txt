@@ -1,1 +1,4 @@
 Coloque aqui LiveTimer.dylib, FZxc.dylib, Unlock_all.dylib e FloatingTimer.dylib (opcional, só para entrarem no pacote final).
+
+
+Versão pública fixa: 1.0. Não incrementar automaticamente; distinguir builds pelo SHA do commit, UUID Mach-O e manifesto. Alterar a versão pública somente por solicitação explícita do proprietário.

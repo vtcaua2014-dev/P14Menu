@@ -1,4 +1,4 @@
-// P14Menu v1.2 · UIKit overlays for iPhone. Build using scripts/build.sh.
+// P14Menu v1.0 · UIKit overlays for iPhone. Build using scripts/build.sh.
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
@@ -23,7 +23,7 @@
 #import <mach/mach_time.h>
 #import <os/lock.h>
 
-static NSString *const P14BuildVersion = @"1.2";
+static NSString *const P14BuildVersion = @"1.0";
 static NSString *const P14Commit = @P14_COMMIT;
 
 static NSString *P14LoadedIdentity(void) {
@@ -3364,7 +3364,7 @@ static P14Menu *gMenu;
     [self.icon addGestureRecognizer:pan];
 
     UILabel *versionTag = [[UILabel alloc] initWithFrame:CGRectMake(0,P14IconSize-13,P14IconSize,13)];
-    versionTag.text = @"v1.2"; versionTag.textAlignment=NSTextAlignmentCenter;
+    versionTag.text = @"v1.0"; versionTag.textAlignment=NSTextAlignmentCenter;
     versionTag.font=[UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightBold];
     versionTag.textColor=UIColor.whiteColor; versionTag.backgroundColor=P14Accent();
     [self.icon addSubview:versionTag];
@@ -3464,7 +3464,7 @@ static P14Menu *gMenu;
     brand.clipsToBounds = YES;
     [body addSubview:brand];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(74, 13, 192, 27)];
-    title.text = @"P14Menu v1.2";
+    title.text = @"P14Menu v1.0";
     title.textColor = UIColor.whiteColor;
     title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     [body addSubview:title];
@@ -3543,7 +3543,7 @@ static P14Menu *gMenu;
 
 - (void)showBuildIdentity {
     NSString *details = [NSString stringWithFormat:@"Commit %@\nUUID %@\n%@", P14Commit, P14LoadedIdentity(), P14LoadedImages()];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"P14Menu v1.2" message:details preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"P14Menu v1.0" message:details preferredStyle:UIAlertControllerStyleAlert];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Copiar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         UIPasteboard.generalPasteboard.string = details;
     }]];
