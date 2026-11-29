@@ -33,19 +33,22 @@
 #import <mach-o/dyld.h>
 #import <PhotosUI/PhotosUI.h>
 #import <Photos/Photos.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 #pragma mark - Configuração
 
-static NSString *const P14IconBase64 = @"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA4KCw0LCQ4NDA0QDw4RFiQXFhQUFiwgIRokNC43NjMuMjI6QVNGOj1OPjIySGJJTlZYXV5dOEVmbWVabFNbXVn/2wBDAQ8QEBYTFioXFypZOzI7WVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVn/wAARCABQAFADASIAAhEBAxEB/8QAGwAAAQUBAQAAAAAAAAAAAAAABgABAwQFBwL/xAA1EAABAwMBBQUFCAMAAAAAAAABAgMEAAURBhITIUFRFDFhcYEikaGxwQcjMkJSYoLRFUPh/8QAGAEBAQEBAQAAAAAAAAAAAAAAAAIBAwT/xAAfEQEBAQACAgIDAAAAAAAAAAAAAQIDERJBMZEhIjL/2gAMAwEAAhEDEQA/AOf0qVKqCp6VWIUKTPfDMRhbzh/KgZx59KCvilijm2/Z3JdAXcJaGAfyNDbV7+751vs6AsraRt9pePVTmPkKDk9NXWX9CWLdk7LzIH5t93e+hS6aUt7RV/jr5EWsf6nnUgn+QP0oBGmqWQw7GdU08goWOXf7jzqKgVPTU6QCoBRwCeJ6UG1p6wO3l7aUS1EQcLc5nwHjXULZEiW2MGIbKWkDvx3qPUnnWdESxFiNMxgAylICccx19amErHOg2zIbaaU66tKG0jKlKOAB4mg69faCy0pTFnbS8scC+7wQPId5rxqW2Sr4hpLM0NtoHFlWdlR65FCUjS91j5O4S6kc2lg/DvoGl3Vdxd3lznPSj+niEDySOFSR5FvOEgtp804rHejux1bLzS21dFpIqKvRjnuPjMdJvr027uw0IgcQlIIIwRzBrEqQvLLAZKvYCtoCo6jl3N68pOk71NXuFRto3T9ovdsdclh7tDTmyrYcwMEZBx7/AHUE0S6HuJh3dbBOESUY/kOI+tckqL71wst0kQYz7uGnShLf4grjw4ePCjh23N2+xide5jyJSgPu2nd2gKPcn+z506bbGOolXh4pJCBspPclQ4FR9MUGarvq73PwhR7IxkND9R5q9flQH1pttquDJEa7ypS2wA4pp84BPp51Tnmws75hq8SFzEktpaVKI9vOME44AHvqvpB1Fm0o7KXwUvbfPkBgD4fGueBLkuTx9p15fvUT/wBrB1Aadt7Fjck3CfIn7tpTqnEvYQrAzwA5UD6c03Lvz+0gbiIk/ePqHAeA6mjm5rhs2yHa5DqGYjiktLJVsjYSMkZ8cAete5j1pucJq1xLq3FYPsbmKtOVj9Pl86DM1Hpyw2vTT0uOypbuylLThdJ2lEjB6dTXOq6drQwF2Ts8iVulsp3jLKVAFwgbIGOnGuY1oVWoDcjtLb0ce02oKCj3ZFV2kbx1CM4ya0lTFAbmE0V7PDKU5Arrx4zf23fwrMnzWxLmTJcdbcmS20ysYUG044dMmsdSLU1wK1uH9pzXhNqus1WeyyHCeahgfGtKNoq8v4y2yyOrjo+maq8uJ/OftXlPUUnLq2qP2cdrUxjZ2C7hOOmKigrbcuEdMSOtMgrAbO8zhXLlRKzoBSMGZcm0jmllBV8Tity12W22lW3GbK3sY3rhyr05D0qLyW+p9RPkwZ2n75dd2JOyrd52cuJGM+SagZ0nebUsz2lxEFhKl7S15wMHPLpXQGnAaCNZ6obktKtlvXttk4fdSeB/aPqai3tgTuFwk3OQH5awtYTsjAwAKq0qVYwq9svux1hbDim1Dmk4qOlQb8PVc6PgPIbfA5/hPw/qtlnW0YjDrD7Z8MKFA9PQHK9XwVD8Tx8NiqjusWUD7iM44eqyEj60I0qDVuWobjcUFtbu6YPe23wB8z3msmnpqB6alSoP/9k=";
+static NSString *const P14IconBase64 = @"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAsICAoIBwsKCQoNDAsNERwSEQ8PESIZGhQcKSQrKigkJyctMkA3LTA9MCcnOEw5PUNFSElIKzZPVU5GVEBHSEX/2wBDAQwNDREPESESEiFFLicuRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUX/wAARCABAAEADASIAAhEBAxEB/8QAHAAAAgIDAQEAAAAAAAAAAAAABgcABQEDBAII/8QAMRAAAQMDAgQEBAYDAAAAAAAAAQIDBAAFEQYSEyExUSJBcYEHYZGxFCNCUqHBJVNi/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAECA//EAB4RAAMAAgMAAwAAAAAAAAAAAAABAhExAyFBQlGB/9oADAMBAAIRAxEAPwBW1KlZrYIKzir/AE3pC46kc3MJDMUHCpDg8PoB5mmnZfhxYLclKn2DPeHVcg+H2SOX1zUAjcVivpOW5Y7BD40pMKEwOhLaU5+QAGSfSga7aysNx3NxtOJnt/7X0JaB9ORV9q1M1bxKyVJvQpaxRFebbGeSqTb4K4eOameNxU4+RIBHpzodq3FR1SwHLWyVeaUsab7duE8rbGZTxHcHmoZ5AetUVH8rTCtN6bY1LZLq66pxDaloU2ANiuue+DisEGDGdaiMoZYQltpsbUoSMACuLUmo7lbLYFWeCqXIWSCsDcGh3KRzNUGkZN21THffkLZgxI48UrZneepABOOQ5k5q5sbDd5CvwWo2HFjKg2hhKlpRnAKhu5Z/unRRQ3G43KZOVJubzzkk/qfHNPyAPT2rSJ8tJyJCx702rq0xJV+Bjajt0uapzh8F5pG1HPxFXM4xz5d8ChbXekY1gRAEd4yJstZSGmmQgEAc8AE+ZGK0rpaYTa0Dke/PpacbkYcBSQlWMEGqimXZPhSl2AX77OXEf28QsNbSW0d1Z8+R+lLZzZxF8Ikt7jtJ648q1XJVpKnnBXTezzTJ0hNTeNHSLNIWdre5rPmEq5g+xz9KXLTannEtoGVKOBV0yiLaW1cWQ5vWPEhtRG72H91rj4qvvS+2JlsItYagattoa0zaDw2koAfKTzx+31PU170BcI2n7DdLi442H152IKhuISOXL5k/xQou9NoJ/DQmk/8ATgyTXObtNeXtbKNx6JbaBP2o4418s/hWpXp26SjC4arhqfwoJcL7hPnjxffFMOTrOxQNTSX7iFrlxkpZZUlsr4YxlRHYknHtQzpnStzur5du6XI8Padu5KUrWfLAx09aLEfDeyO83VSVk+e9I/qubU+Mz0bE3SyxdOTbo6/NXFuZ/NccOXVZ8GB2HXHaky8Wy+4WUlLRUdiSckJzy/irbVDVvi3p6HaHHVw2MIytzeFLHXHy8vaqaskNjL6mFlbeNxGAe1d9skWgL/yseQsk83EOZB9R1qrqVrLxgZGbaF6KIBbYhKV2kE5+ijRIm8W2K3iEiEwnuyEJ+1I7ANTansKgHDI1fbIuVSJzRI/Sg7z9BQrqH4iybgwuHakLisLGFvKP5ix2H7R/NBGAKzQE6VKxUoD/2Q==";
+static NSString *const P14BuildVersion = @"2.2.0";
 
 static NSString *const P14IconPositionXKey = @"P14Menu.IconPositionX";
 static NSString *const P14IconPositionYKey = @"P14Menu.IconPositionY";
 
 static const CGFloat P14IconSize = 56.0;
-static const CGFloat P14PanelWidth = 300.0;
-static const CGFloat P14RowHeight = 54.0;
+static const CGFloat P14PanelWidth = 318.0;
+static const CGFloat P14RowHeight = 58.0;
 static UIColor *P14Accent(void) { return [UIColor colorWithRed:0.65 green:0.33 blue:0.97 alpha:1]; }
 static const NSTimeInterval P14WindowScanDuration = 6.0;
 static const NSTimeInterval P14WindowScanInterval = 0.10;
@@ -333,9 +336,13 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
 }
 
 - (void)buildTimerInView:(UIView *)root {
-    CGFloat w = 88 * 3 + 8 * 2, h = 56 + 22;
+    CGFloat w = 88 * 3 + 8 * 2, h = 100;
     self.container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
     self.container.center = CGPointMake(root.bounds.size.width / 2, 120);
+    self.container.backgroundColor=[UIColor colorWithWhite:0.04 alpha:0.94];
+    self.container.layer.cornerRadius=15;
+    self.container.layer.borderWidth=0.5;
+    self.container.layer.borderColor=[UIColor colorWithWhite:1 alpha:0.17].CGColor;
     [root addSubview:self.container];
 
     self.hourPill   = [[P14ChronoPill alloc] initWithSuffix:@"h"];
@@ -344,15 +351,15 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     NSArray *pills = @[self.hourPill, self.minutePill, self.secondPill];
     for (NSInteger i = 0; i < 3; i++) {
         P14ChronoPill *p = pills[i];
-        p.frame = CGRectMake(i * (88 + 8), 0, 88, 56);
+        p.frame = CGRectMake(6+i*92, 9, 84, 56);
         [self.container addSubview:p];
     }
 
-    self.msLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 58, w, 18)];
+    self.msLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 69, w, 23)];
     self.msLabel.textAlignment = NSTextAlignmentCenter;
     self.msLabel.textColor = [UIColor colorWithWhite:1 alpha:0.85];
     self.msLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightLight];
-    self.msLabel.text = @"000";
+    self.msLabel.text = @".000  •  READY";
     [self.container addSubview:self.msLabel];
 
     UITapGestureRecognizer *single = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onSingleTap)];
@@ -557,7 +564,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     [self.hourPill setValue:hr animated:self.running];
     [self.minutePill setValue:min animated:self.running];
     [self.secondPill setValue:sec animated:self.running];
-    self.msLabel.text = [NSString stringWithFormat:@"%03ld", (long)ms];
+    self.msLabel.text = [NSString stringWithFormat:@".%03ld  •  %@", (long)ms, self.running?@"RUNNING":(t>0?@"PAUSED":@"READY")];
 }
 
 @end
@@ -576,7 +583,7 @@ static const CGFloat P14LiveBigFont    = 42.0;   // segundos / minutos
 static const CGFloat P14LiveSmallFont  = 25.0;   // centésimos
 static const CGFloat P14LivePadding    = 10.0;
 static const CGFloat P14LiveWidth      = 226.0;
-static const CGFloat P14LiveHeight     = 126.0;
+static const CGFloat P14LiveHeight     = 149.0;
 
 static UIColor *P14LiveColorGreen(void) { return [UIColor colorWithRed:0.36 green:0.82 blue:0.42 alpha:1.0]; }
 static UIColor *P14LiveColorBlue(void)  { return [UIColor colorWithRed:0.25 green:0.55 blue:0.95 alpha:1.0]; }
@@ -610,14 +617,15 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
         self.layer.masksToBounds = YES;
         self.multipleTouchEnabled = NO;
 
-        _label = [[UILabel alloc] initWithFrame:CGRectMake(P14LivePadding, 24, frame.size.width - 2*P14LivePadding, 56)];
+        _label = [[UILabel alloc] initWithFrame:CGRectMake(P14LivePadding, 45, frame.size.width - 2*P14LivePadding, 54)];
         _label.textAlignment = NSTextAlignmentRight;
         _label.adjustsFontSizeToFitWidth = YES;
         _label.minimumScaleFactor = 0.6;
         _label.userInteractionEnabled = YES;
         _label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         [self addSubview:_label];
-        self.splitLabel = [[UILabel alloc] initWithFrame:CGRectMake(9, 3, frame.size.width-18, 24)];
+        self.splitLabel = [[UILabel alloc] initWithFrame:CGRectMake(9, 3, frame.size.width-18, 42)];
+        self.splitLabel.numberOfLines=2;
         self.splitLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
         self.splitLabel.textColor = UIColor.whiteColor;
         [self addSubview:self.splitLabel];
@@ -625,7 +633,7 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
         SEL actions[] = {@selector(onSingleTap:), @selector(onSplit:), @selector(onDoubleTap:)};
         for (NSInteger i=0; i<3; i++) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-            b.frame = CGRectMake(6 + i*73, 86, 68, 32);
+            b.frame = CGRectMake(6 + i*73, 111, 68, 32);
             b.backgroundColor = [UIColor colorWithWhite:0.18 alpha:1];
             b.layer.cornerRadius = 4;
             b.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
@@ -656,6 +664,7 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
         [self addGestureRecognizer:pan];
 
         _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
+        _link.preferredFramesPerSecond=30;
         [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 
         [self refresh];
@@ -754,7 +763,7 @@ static UIColor *P14LiveColorGray(void)  { return [UIColor colorWithWhite:0.62 al
                                           NSForegroundColorAttributeName: color}]];
     self.label.attributedText = str;
     NSString *status = self.state == P14LiveStateRunning ? @"RUNNING" : (self.state == P14LiveStatePaused ? @"PAUSED" : @"READY");
-    self.splitLabel.text = self.splits.count ? [NSString stringWithFormat:@"Split %lu   %.2fs", (unsigned long)self.splits.count, self.splits.lastObject.doubleValue] : [@"LiveSplit  ·  " stringByAppendingString:status];
+    self.splitLabel.text = self.splits.count ? [NSString stringWithFormat:@"Segment %lu    %.2fs\nNext split %lu", (unsigned long)self.splits.count, self.splits.lastObject.doubleValue, (unsigned long)self.splits.count+1] : [NSString stringWithFormat:@"LiveSplit  /  %@\nSegment 1     —",status];
     [self.runButton setTitle:self.state == P14LiveStateRunning ? @"Pause" : (self.state == P14LiveStatePaused ? @"Resume" : @"Start") forState:UIControlStateNormal];
 }
 
@@ -898,34 +907,44 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
 @implementation P14FloatCard
 
 - (instancetype)initWithOrigin:(CGPoint)o {
-    CGRect f = CGRectMake(o.x, o.y, 248, 100);
+    CGRect f = CGRectMake(o.x, o.y, 246, 114);
     self = [super initWithFrame:f];
     if (!self) return nil;
 
     self.backgroundColor = [UIColor blackColor];
-    self.layer.cornerRadius = 14;
+    self.layer.cornerRadius = 18;
+    self.layer.borderWidth=0.5;
+    self.layer.borderColor=[UIColor colorWithWhite:1 alpha:0.22].CGColor;
     self.layer.shadowColor = [UIColor blackColor].CGColor;
     self.layer.shadowOpacity = 0.45;
     self.layer.shadowRadius = 8;
     self.layer.shadowOffset = CGSizeMake(0, 3);
 
     self.digits =
-        [[P14FloatDigits alloc] initWithFrame:CGRectMake(8, 6, 232, 50)];
+        [[P14FloatDigits alloc] initWithFrame:CGRectMake(8, 17, 230, 44)];
     UIFont *font = [UIFont monospacedDigitSystemFontOfSize:39 weight:UIFontWeightRegular];
     if (!font) font = [UIFont systemFontOfSize:40];
     self.digits.font = font;
     [self addSubview:self.digits];
 
+    UILabel *caption=[[UILabel alloc] initWithFrame:CGRectMake(9,3,228,16)];
+    caption.text=@"FLOATING CLOCK"; caption.textColor=[UIColor colorWithWhite:0.62 alpha:1];
+    caption.font=[UIFont systemFontOfSize:9 weight:UIFontWeightSemibold]; caption.textAlignment=NSTextAlignmentCenter;
+    [self addSubview:caption];
     self.playBtn = [self roundButton:@"\u25B6\uFE0E"
-                                   x:63
+                                   x:17
                               action:@selector(onPlay)];
     self.resetBtn = [self roundButton:@"\u21BA"
-                                    x:109
+                                    x:62
                                action:@selector(onReset)];
     self.tintBtn = [self roundButton:@"\u25CF"
-                                   x:155
+                                   x:107
                               action:@selector(onTint)];
 
+    UIButton *fontButton=[self roundButton:@"Aa" x:152 action:@selector(nextFont)];
+    fontButton.accessibilityLabel=@"Fonte";
+    UIButton *bgButton=[self roundButton:@"◐" x:197 action:@selector(nextBackground)];
+    bgButton.accessibilityLabel=@"Fundo";
     UIPanGestureRecognizer *pan =
         [[UIPanGestureRecognizer alloc] initWithTarget:self
                                                 action:@selector(onDrag:)];
@@ -947,6 +966,7 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
     self.playBtn.accessibilityLabel = @"Iniciar ou pausar";
     self.resetBtn.accessibilityLabel = @"Reiniciar";
     self.tintBtn.accessibilityLabel = @"Cor; segure para mudar fonte";
+    self.link.paused=YES;
     [self applyTint];
     [self redraw];
     return self;
@@ -954,7 +974,7 @@ static CGFloat P14FloatCell(NSString *ch, CGFloat digitW, NSDictionary *attrs) {
 
 - (UIButton *)roundButton:(NSString *)title x:(CGFloat)x action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    b.frame = CGRectMake(x, 61, 36, 36);
+    b.frame = CGRectMake(x, 66, 36, 36);
     b.layer.cornerRadius = 18;
     b.backgroundColor = [UIColor colorWithWhite:0.15 alpha:1];
     b.layer.borderWidth = 1;
@@ -1007,12 +1027,14 @@ forControlEvents:UIControlEventTouchUpInside];
         self.going = YES;
         [self.playBtn setTitle:@"\u2759\u2759" forState:UIControlStateNormal];
     }
+    self.link.paused=!self.going;
     [self redraw];
 }
 
 - (void)onReset {
     self.going = NO;
     self.banked = 0;
+    self.link.paused=YES;
     [self.playBtn setTitle:@"\u25B6\uFE0E" forState:UIControlStateNormal];
     [self redraw];
 }
@@ -1024,6 +1046,9 @@ forControlEvents:UIControlEventTouchUpInside];
 
 - (void)changeFont:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
+    [self nextFont];
+}
+- (void)nextFont {
     self.fontIndex = (self.fontIndex+1)%5;
     NSArray *names = @[@"Menlo-Regular", @"Georgia", @"AvenirNext-DemiBold", @"CourierNewPS-BoldMT", @"HelveticaNeue-Light"];
     self.digits.font = [UIFont fontWithName:names[self.fontIndex] size:39] ?: [UIFont monospacedDigitSystemFontOfSize:39 weight:UIFontWeightRegular];
@@ -1031,6 +1056,9 @@ forControlEvents:UIControlEventTouchUpInside];
 }
 - (void)changeBackground:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
+    [self nextBackground];
+}
+- (void)nextBackground {
     self.backgroundIndex = (self.backgroundIndex+1)%3;
     self.backgroundColor = self.backgroundIndex == 1 ? [UIColor colorWithWhite:0.20 alpha:0.94] : (self.backgroundIndex == 2 ? [UIColor colorWithWhite:0 alpha:0.45] : UIColor.blackColor);
 }
@@ -1233,7 +1261,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
         _mode = (P14DSDigitalMode)[[NSUserDefaults standardUserDefaults] integerForKey:kP14DSDigitalModeKey];
         if (_mode != P14DSDigitalModeBar) _mode = P14DSDigitalModeBox;
 
-        self.layer.borderWidth = 1.5;
+        self.layer.borderWidth = 0.8;
 
         _label = [[UILabel alloc] init];
         _label.textAlignment = NSTextAlignmentCenter;
@@ -1300,7 +1328,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
     CGFloat w = self.bounds.size.width;
     CGFloat h = self.bounds.size.height;
     if (self.mode == P14DSDigitalModeBox) {
-        self.label.frame = CGRectMake(10, 24, w - 20, h - 30);
+        self.label.frame = CGRectMake(12, 22, w - 24, h - 27);
         self.modeButton.frame = CGRectMake(w - 36, 2, 34, 34);
     } else {
         self.label.frame = CGRectMake(30, 0, w - 60, h);
@@ -1319,7 +1347,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
 
 - (void)refreshAppearance {
     // Bicolor: fundo cinza, fontes brancas
-    self.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.96];
+    self.backgroundColor = [UIColor colorWithRed:0.12 green:0.12 blue:0.15 alpha:0.96];
     self.label.textColor = UIColor.whiteColor;
     if (self.mode == P14DSDigitalModeBox) {
         self.layer.cornerRadius = 20;
@@ -1339,7 +1367,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
             break;
         case P14DSDigitalStatePaused:    // borda cinza, texto esmaecido
             self.layer.borderColor = P14DSDigitalLightGray().CGColor;
-            self.label.alpha = 0.55;
+            self.label.alpha = 0.80;
             break;
         default:                     // zerado
             self.layer.borderColor = P14DSDigitalLightGray().CGColor;
@@ -1365,7 +1393,7 @@ typedef NS_ENUM(NSInteger, P14DSDigitalState) {
     CGSize size;
     CGAffineTransform tf;
     if (self.mode == P14DSDigitalModeBox) {
-        size = CGSizeMake(190, 100);
+        size = CGSizeMake(214, 104);
         tf = CGAffineTransformMakeScale(self.boxScale, self.boxScale);
     } else {
         size = CGSizeMake(MAX(180, MIN(300, hb.size.width - 36)), 32);
@@ -1583,93 +1611,198 @@ static void P14DSDigitalStop(void) {
 }
 
 
-#pragma mark - Módulo embutido: FPS Counter
+#pragma mark - Módulo embutido: FPS Counter 2.2
 
-@interface P14FPSView : UIView
-@property (nonatomic, strong) UILabel *label;
-@property (nonatomic, strong) CADisplayLink *link;
-@property (nonatomic) NSInteger frameCount;
-@property (nonatomic) CFTimeInterval windowStart;
-@end
+// Measure presented Metal frames rather than assuming display refresh == game FPS.
+// Install one forwarding hook; it is inert when the overlay is disabled.
+static NSObject *P14FPSLock(void) {
+    static NSObject *lock; static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [NSObject new]; });
+    return lock;
+}
+static BOOL p14MetalEnabled;
+static NSUInteger p14MetalGeneration, p14MetalCount;
+static CFTimeInterval p14MetalLast;
+static __weak CAMetalLayer *p14MetalLayer;
+static CGFloat p14MetalArea;
+static id<CAMetalDrawable> (*p14NextDrawableOriginal)(CAMetalLayer *, SEL);
 
-@implementation P14FPSView
-
-- (instancetype)initWithOrigin:(CGPoint)origin {
-    CGRect frame = CGRectMake(origin.x, origin.y, 108.0, 40.0);
-    self = [super initWithFrame:frame];
-    if (!self) return nil;
-
-    self.backgroundColor =
-        [UIColor colorWithRed:0.04 green:0.05 blue:0.12 alpha:0.92];
-    self.layer.cornerRadius = 10.0;
-    self.layer.borderWidth = 1.5;
-    self.layer.borderColor =
-        [UIColor colorWithRed:0.35 green:0.85 blue:0.95 alpha:1.0].CGColor;
-
-    self.label = [[UILabel alloc] initWithFrame:self.bounds];
-    self.label.textAlignment = NSTextAlignmentCenter;
-    self.label.textColor =
-        [UIColor colorWithRed:0.45 green:0.90 blue:0.98 alpha:1.0];
-    self.label.font = [UIFont monospacedDigitSystemFontOfSize:17.0
-                                                        weight:UIFontWeightSemibold];
-    self.label.text = @"-- FPS";
-    [self addSubview:self.label];
-
-    UIPanGestureRecognizer *pan =
-        [[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                 action:@selector(onDrag:)];
-    [self addGestureRecognizer:pan];
-
-    self.windowStart = CACurrentMediaTime();
-    self.link = [CADisplayLink displayLinkWithTarget:self
-                                             selector:@selector(onFrame)];
-    [self.link addToRunLoop:NSRunLoop.mainRunLoop
-                     forMode:NSRunLoopCommonModes];
-
-    return self;
+static id<CAMetalDrawable> P14MeasuredNextDrawable(CAMetalLayer *layer, SEL cmd) {
+    id<CAMetalDrawable> drawable = p14NextDrawableOriginal(layer, cmd);
+    if (!drawable) return drawable;
+    NSUInteger generation = 0;
+    @synchronized (P14FPSLock()) {
+        if (!p14MetalEnabled) return drawable;
+        CGSize size = layer.drawableSize;
+        CGFloat area = size.width * size.height;
+        if (size.width < 240 || size.height < 240) return drawable;
+        if (p14MetalLayer != layer) {
+            if (p14MetalLayer && area <= p14MetalArea &&
+                (p14MetalLast == 0 || CACurrentMediaTime()-p14MetalLast < 1.5)) return drawable;
+            p14MetalLayer = layer;
+            p14MetalArea = area;
+            p14MetalCount = 0;
+            p14MetalLast = 0;
+            ++p14MetalGeneration;
+        }
+        generation = p14MetalGeneration;
+    }
+    [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
+        CFTimeInterval t = presented.presentedTime;
+        if (!(t > 0) || !isfinite(t)) return;
+        @synchronized (P14FPSLock()) {
+            if (!p14MetalEnabled || generation != p14MetalGeneration || t <= p14MetalLast) return;
+            p14MetalLast = t;
+            ++p14MetalCount;
+        }
+    }];
+    return drawable;
 }
 
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    self.label.frame = self.bounds;
-}
-
-- (void)onDrag:(UIPanGestureRecognizer *)gesture {
-    UIView *host = self.superview;
-    if (!host) return;
-
-    CGPoint translation = [gesture translationInView:host];
-    CGFloat halfWidth = self.bounds.size.width / 2.0;
-    CGFloat halfHeight = self.bounds.size.height / 2.0;
-    CGFloat x = self.center.x + translation.x;
-    CGFloat y = self.center.y + translation.y;
-
-    x = fmax(halfWidth, fmin(x, host.bounds.size.width - halfWidth));
-    y = fmax(halfHeight, fmin(y, host.bounds.size.height - halfHeight));
-
-    self.center = CGPointMake(x, y);
-    [gesture setTranslation:CGPointZero inView:host];
-}
-
-- (void)onFrame {
-    self.frameCount += 1;
-
-    CFTimeInterval now = CACurrentMediaTime();
-    CFTimeInterval elapsed = now - self.windowStart;
-
-    if (elapsed >= 0.5) {
-        double fps = (double)self.frameCount / elapsed;
-        self.label.text = [NSString stringWithFormat:@"%d FPS", (int)llround(fps)];
-        self.frameCount = 0;
-        self.windowStart = now;
+static void P14FPSSetMetalEnabled(BOOL enabled) {
+    if (enabled) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            Method method = class_getInstanceMethod(CAMetalLayer.class, @selector(nextDrawable));
+            if (method) {
+                p14NextDrawableOriginal = (id<CAMetalDrawable> (*)(CAMetalLayer *, SEL))method_getImplementation(method);
+                if (p14NextDrawableOriginal) method_setImplementation(method, (IMP)P14MeasuredNextDrawable);
+            }
+        });
+    }
+    @synchronized (P14FPSLock()) {
+        p14MetalEnabled = enabled && p14NextDrawableOriginal != NULL;
+        ++p14MetalGeneration;
+        p14MetalLayer = nil;
+        p14MetalArea = 0;
+        p14MetalCount = 0;
+        p14MetalLast = 0;
     }
 }
 
-- (void)invalidate {
-    [self.link invalidate];
-    self.link = nil;
-}
+@interface P14FPSView : UIView
+@property (nonatomic,strong) UILabel *label;
+@property (nonatomic,strong) UILabel *detail;
+@property (nonatomic,strong) UIView *dot;
+@property (nonatomic,strong) CADisplayLink *link;
+@property (nonatomic) NSUInteger frameCount;
+@property (nonatomic) CFTimeInterval windowStart;
+@property (nonatomic) CFTimeInterval previousMetalTime;
+@property (nonatomic) NSUInteger previousMetalCount;
+@property (nonatomic) NSUInteger previousGeneration;
+@property (nonatomic) NSInteger maximumFPS;
+@property (nonatomic) BOOL expanded;
+@end
 
+@implementation P14FPSView
+- (instancetype)initWithOrigin:(CGPoint)origin {
+    self = [super initWithFrame:CGRectMake(origin.x,origin.y,104,34)];
+    if (!self) return nil;
+    self.backgroundColor = [UIColor colorWithWhite:0.045 alpha:0.91];
+    self.layer.cornerRadius = 10;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 0.5;
+    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.19].CGColor;
+    self.dot = [[UIView alloc] initWithFrame:CGRectMake(9,14,6,6)];
+    self.dot.layer.cornerRadius = 3;
+    self.dot.backgroundColor = P14Accent();
+    [self addSubview:self.dot];
+    self.label = [[UILabel alloc] initWithFrame:CGRectMake(20,0,79,34)];
+    self.label.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.label.textColor = UIColor.whiteColor;
+    self.label.text = @"-- FPS";
+    self.label.textAlignment = NSTextAlignmentLeft;
+    [self addSubview:self.label];
+    self.detail = [UILabel new];
+    self.detail.font = [UIFont monospacedDigitSystemFontOfSize:9 weight:UIFontWeightMedium];
+    self.detail.textColor = [UIColor colorWithWhite:0.70 alpha:1];
+    self.detail.hidden = YES;
+    [self addSubview:self.detail];
+    self.accessibilityLabel = @"FPS Counter; toque para ver a fonte da medição";
+    [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onDrag:)]];
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDetails)]];
+    self.maximumFPS = MAX(60, UIScreen.mainScreen.maximumFramesPerSecond);
+    P14FPSSetMetalEnabled(YES);
+    self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(onFrame:)];
+    if (@available(iOS 15.0, *)) {
+        self.link.preferredFrameRateRange = CAFrameRateRangeMake(30, self.maximumFPS, self.maximumFPS);
+    } else {
+        self.link.preferredFramesPerSecond = self.maximumFPS;
+    }
+    [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.dot.frame = CGRectMake(9,14,6,6);
+    self.label.frame = CGRectMake(20,0,self.bounds.size.width-25,34);
+    self.detail.frame = CGRectMake(9,31,self.bounds.size.width-18,15);
+}
+- (void)clamp {
+    UIView *host = self.superview;
+    if (!host) return;
+    CGFloat hw = self.bounds.size.width/2, hh = self.bounds.size.height/2;
+    CGRect b = host.bounds;
+    self.center = CGPointMake(MAX(hw,MIN(self.center.x,CGRectGetWidth(b)-hw)), MAX(hh,MIN(self.center.y,CGRectGetHeight(b)-hh)));
+}
+- (void)toggleDetails {
+    self.expanded = !self.expanded;
+    self.bounds = CGRectMake(0,0,self.expanded?170:104,self.expanded?51:34);
+    self.detail.hidden = !self.expanded;
+    [self setNeedsLayout];
+    [self clamp];
+}
+- (void)onDrag:(UIPanGestureRecognizer *)g {
+    UIView *host = self.superview; if (!host) return;
+    CGPoint d = [g translationInView:host];
+    self.center = CGPointMake(self.center.x+d.x,self.center.y+d.y);
+    [g setTranslation:CGPointZero inView:host];
+    [self clamp];
+}
+- (void)onFrame:(CADisplayLink *)link {
+    CFTimeInterval now = link.timestamp;
+    if (self.windowStart == 0 || now-self.windowStart > 2 || now < self.windowStart) {
+        self.windowStart = now;
+        self.frameCount = 0;
+        self.previousMetalTime = 0;
+        self.label.text = @"-- FPS";
+        return;
+    }
+    ++self.frameCount;
+    CFTimeInterval interval = now-self.windowStart;
+    if (interval < 0.5) return;
+    double displayFPS = self.frameCount/interval;
+    self.frameCount = 0; self.windowStart = now;
+    NSUInteger count, generation; CFTimeInterval last;
+    @synchronized (P14FPSLock()) {
+        count=p14MetalCount; generation=p14MetalGeneration; last=p14MetalLast;
+    }
+    BOOL metal = count>0 && last>0 && CACurrentMediaTime()-last<1.1;
+    double fps = displayFPS;
+    if (metal && generation==self.previousGeneration && self.previousMetalTime>0 &&
+        count>self.previousMetalCount && last>self.previousMetalTime) {
+        fps=(double)(count-self.previousMetalCount)/(last-self.previousMetalTime);
+    } else if (metal) {
+        fps = NAN; // Do not pass off a display estimate as a Metal measurement.
+    }
+    self.previousMetalCount=count;
+    self.previousMetalTime=last;
+    self.previousGeneration=generation;
+    if (!isfinite(fps) || fps<0 || fps>1000) {
+        self.label.text = @"-- FPS";
+        self.detail.text = @"Metal · amostrando";
+        return;
+    }
+    int rounded = (int)llround(fps);
+    self.label.text = [NSString stringWithFormat:@"%d %@",rounded,metal?@"FPS":@"Hz"];
+    self.detail.text = [NSString stringWithFormat:@"%@ · %.1f ms",metal?@"Metal":@"Tela / estimativa",fps>0?1000/fps:0];
+    self.dot.backgroundColor = rounded>=55 ? [UIColor colorWithRed:0.39 green:0.87 blue:0.60 alpha:1] :
+        (rounded>=30 ? [UIColor systemOrangeColor] : [UIColor systemRedColor]);
+}
+- (void)invalidate {
+    [self.link invalidate]; self.link=nil;
+    P14FPSSetMetalEnabled(NO);
+}
 @end
 
 static P14Window *gFPSWindow;
@@ -1760,9 +1893,9 @@ static const CGFloat kP14PipPad = 12.0;
 
 - (CGSize)cardSizeForMode:(P14PipMode)m {
     switch (m) {
-        case P14PipModeSquare: return CGSizeMake(136, 112);
-        case P14PipModeWide:   return CGSizeMake(208, 62);
-        default:           return CGSizeMake(158, 42);
+        case P14PipModeSquare: return CGSizeMake(146, 118);
+        case P14PipModeWide:   return CGSizeMake(214, 58);
+        default:           return CGSizeMake(164, 36);
     }
 }
 
@@ -1838,6 +1971,7 @@ static const CGFloat kP14PipPad = 12.0;
     self.label.textAlignment = NSTextAlignmentCenter;
     self.label.textColor = UIColor.whiteColor;
     self.label.numberOfLines = 2;
+    self.label.layer.cornerRadius=8;
     self.label.adjustsFontSizeToFitWidth = YES;
     self.label.minimumScaleFactor = 0.4;
     self.label.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
@@ -1847,7 +1981,7 @@ static const CGFloat kP14PipPad = 12.0;
     // Botão de trocar modo
     self.modeButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.modeButton.frame = CGRectMake(cs.width + kP14PipPad - 26, 0, 26, 26);
-    self.modeButton.backgroundColor = P14Accent();
+    self.modeButton.backgroundColor = [UIColor colorWithWhite:0.23 alpha:1];
     self.modeButton.accessibilityLabel = @"Trocar formato do cronômetro";
     self.modeButton.layer.cornerRadius = 13;
     self.modeButton.tintColor = UIColor.whiteColor;
@@ -1927,6 +2061,7 @@ static const CGFloat kP14PipPad = 12.0;
 - (void)tick { [self refresh]; }
 
 - (void)refresh {
+    self.card.layer.borderColor = (self.running ? [UIColor colorWithRed:0.45 green:0.86 blue:0.65 alpha:1] : [UIColor colorWithWhite:1 alpha:0.18]).CGColor;
     CFTimeInterval e = [self elapsed];
     NSInteger totalMs = (NSInteger)(e * 1000.0);
     NSInteger ms = totalMs % 1000;
@@ -2227,6 +2362,9 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
     [self.resetButton addTarget:self action:@selector(tapReset) forControlEvents:UIControlEventTouchUpInside];
     [self.container addSubview:self.resetButton];
 
+    UILabel *header = [[UILabel alloc] initWithFrame:CGRectMake(16,8,120,24)];
+    header.text=@"VTimer"; header.font=[UIFont systemFontOfSize:13 weight:UIFontWeightBold]; header.textColor=[UIColor colorWithWhite:0.65 alpha:1];
+    [self.container addSubview:header];
     self.settingsButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.settingsButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
     self.settingsButton.layer.cornerRadius = 13;
@@ -2296,11 +2434,11 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
     CGFloat pillW = (w - 16 * 3) / 2.0;
     CGFloat pillH = 64;
 
-    self.minutePill.frame = CGRectMake(16, 14, pillW, pillH);
-    self.secondPill.frame = CGRectMake(16 * 2 + pillW, 14, pillW, pillH);
-    self.msLabel.frame = CGRectMake(0, 14 + pillH + 2, w, 16);
+    self.minutePill.frame = CGRectMake(16, 35, pillW, pillH);
+    self.secondPill.frame = CGRectMake(16 * 2 + pillW, 35, pillW, pillH);
+    self.msLabel.frame = CGRectMake(0, 35 + pillH + 2, w, 16);
 
-    CGFloat buttonsY = 14 + pillH + 22;
+    CGFloat buttonsY = 35 + pillH + 22;
     CGFloat buttonW = (w - 16 * 3) / 2.0;
     self.startPauseButton.frame = CGRectMake(16, buttonsY, buttonW, 34);
     self.resetButton.frame = CGRectMake(16 * 2 + buttonW, buttonsY, buttonW, 34);
@@ -2365,7 +2503,7 @@ static UIFont *P14VTimerFontAtIndex(NSInteger index, CGFloat size) {
 
     // Com foto de fundo, as pílulas ganham um fundo escuro semitransparente
     // para os números continuarem legíveis por cima da imagem.
-    UIColor *pillBg = hasPhoto ? [UIColor colorWithWhite:0.0 alpha:0.42] : UIColor.blackColor;
+    UIColor *pillBg = hasPhoto ? [UIColor colorWithWhite:0.0 alpha:0.42] : (self.fontColorIndex==1 ? UIColor.whiteColor : [UIColor colorWithWhite:0.12 alpha:1]);
 
     for (P14VTimerPill *pill in @[self.minutePill, self.secondPill]) {
         pill.backgroundColor = pillBg;
@@ -2679,7 +2817,7 @@ static void P14VTimerStart(void) {
     w.rootViewController = vc;
 
     CGFloat cardWidth = MIN(230.0, MAX(190.0, screen.size.width - 24.0));
-    CGFloat cardHeight = 150.0;
+    CGFloat cardHeight = 170.0;
     CGFloat cardX = MAX(12.0, (screen.size.width - cardWidth) / 2.0);
     CGFloat cardY = MAX(60.0, MIN(140.0, screen.size.height - cardHeight - 24.0));
     CGRect cardFrame = CGRectMake(cardX, cardY, cardWidth, cardHeight);
@@ -3146,6 +3284,11 @@ static __weak P14Menu *gMenu;
     [self.icon addGestureRecognizer:tap];
     [self.icon addGestureRecognizer:pan];
 
+    UILabel *versionTag = [[UILabel alloc] initWithFrame:CGRectMake(0,P14IconSize-13,P14IconSize,13)];
+    versionTag.text = @"V2.2"; versionTag.textAlignment=NSTextAlignmentCenter;
+    versionTag.font=[UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightBold];
+    versionTag.textColor=UIColor.whiteColor; versionTag.backgroundColor=P14Accent();
+    [self.icon addSubview:versionTag];
     [self.view addSubview:self.icon];
 }
 
@@ -3227,124 +3370,79 @@ static __weak P14Menu *gMenu;
 #pragma mark Painel
 
 - (void)buildPanel {
-    CGFloat rowTop = 66.0;
-    CGFloat footerHeight = 34.0;
-    CGFloat panelHeight =
-        rowTop + (P14RowHeight * self.modules.count) + footerHeight;
-
-    UIBlurEffect *effect =
-        [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark];
-
-    self.panel = [[UIVisualEffectView alloc] initWithEffect:effect];
-    self.panel.frame = CGRectMake(0.0,
-                                  0.0,
-                                  P14PanelWidth,
-                                  panelHeight);
-
-    self.panel.layer.cornerRadius = 18.0;
-    self.panel.layer.borderWidth = 1.5;
-    self.panel.layer.borderColor =
-        P14Accent().CGColor;
-
-    self.panel.clipsToBounds = YES;
-    self.panel.alpha = 0.0;
-    self.panel.hidden = YES;
-
-    UILabel *title =
-        [[UILabel alloc] initWithFrame:CGRectMake(0.0,
-                                                  10.0,
-                                                  P14PanelWidth,
-                                                  30.0)];
-
-    title.text = @"P14 MENU";
-    title.textAlignment = NSTextAlignmentCenter;
-    title.textColor =
-        UIColor.whiteColor;
-
-    title.font = [UIFont systemFontOfSize:20.0
-                                   weight:UIFontWeightHeavy];
-
-    self.panelScroll = [[UIScrollView alloc] initWithFrame:self.panel.contentView.bounds];
-    self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.panelScroll.contentSize = CGSizeMake(P14PanelWidth,panelHeight);
-    self.panelScroll.alwaysBounceVertical = NO;
+    CGFloat top=88, footerHeight=48;
+    CGFloat height=top+P14RowHeight*self.modules.count+footerHeight;
+    self.panel=[[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark]];
+    self.panel.frame=CGRectMake(0,0,P14PanelWidth,height);
+    self.panel.layer.cornerRadius=24;
+    self.panel.layer.cornerCurve=kCACornerCurveContinuous;
+    self.panel.layer.borderWidth=0.8;
+    self.panel.layer.borderColor=[UIColor colorWithWhite:1 alpha:0.20].CGColor;
+    self.panel.clipsToBounds=YES;
+    self.panel.hidden=YES; self.panel.alpha=0;
+    self.panelScroll=[[UIScrollView alloc] initWithFrame:self.panel.contentView.bounds];
+    self.panelScroll.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    self.panelScroll.contentSize=CGSizeMake(P14PanelWidth,height);
     [self.panel.contentView addSubview:self.panelScroll];
+    UIImage *logo=[UIImage imageWithData:[[NSData alloc] initWithBase64EncodedString:P14IconBase64 options:0]];
+    UIImageView *brand=[[UIImageView alloc] initWithImage:logo];
+    brand.frame=CGRectMake(13,14,48,48); brand.layer.cornerRadius=12; brand.clipsToBounds=YES;
+    [self.panelScroll addSubview:brand];
+    UILabel *title=[[UILabel alloc] initWithFrame:CGRectMake(72,13,193,28)];
+    title.text=@"VT14 / MENU"; title.textColor=UIColor.whiteColor;
+    title.font=[UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
     [self.panelScroll addSubview:title];
-    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(0,39,P14PanelWidth,18)];
-    sub.text = @"VT14  /  CRONÔMETROS E UTILITÁRIOS";
-    sub.textAlignment = NSTextAlignmentCenter;
-    sub.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
-    sub.textColor = [UIColor colorWithWhite:0.72 alpha:1];
-    [self.panelScroll addSubview:sub];
-
-    for (NSUInteger i = 0; i < self.modules.count; i++) {
-        P14Module *module = self.modules[i];
-
-        CGFloat y = rowTop + (P14RowHeight * i);
-
-        UIView *row = [[UIView alloc] initWithFrame:CGRectMake(8,y+3,P14PanelWidth-16,P14RowHeight-6)];
-        row.backgroundColor = [UIColor colorWithWhite:1 alpha:0.065];
-        row.layer.cornerRadius = 11;
+    UILabel *version=[[UILabel alloc] initWithFrame:CGRectMake(73,43,205,16)];
+    version.text=[NSString stringWithFormat:@"V%@  •  PERFORMANCE EDITION",P14BuildVersion];
+    version.font=[UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightMedium]; version.textColor=P14Accent();
+    [self.panelScroll addSubview:version];
+    UIButton *close=[UIButton buttonWithType:UIButtonTypeSystem];
+    close.frame=CGRectMake(P14PanelWidth-42,14,30,30);
+    [close setImage:[UIImage systemImageNamed:@"xmark.circle.fill"] forState:UIControlStateNormal];
+    close.tintColor=[UIColor colorWithWhite:0.8 alpha:1];
+    [close addTarget:self action:@selector(tapIcon) forControlEvents:UIControlEventTouchUpInside];
+    [self.panelScroll addSubview:close];
+    NSDictionary *icons=@{@"LiveSplit":@"flag.checkered",@"Chrono":@"timer",@"Floating Clock":@"clock",@"IOSTimer":@"stopwatch",@"FPS Counter":@"speedometer",@"PiP Float":@"rectangle.on.rectangle",@"VTimer":@"slider.horizontal.3",@"Satella":@"arrow.down.circle",@"AutoBoost":@"bolt.fill"};
+    NSDictionary *descs=@{@"LiveSplit":@"Splits e tempo de corrida",@"Chrono":@"Dígitos animados e ajustes",@"Floating Clock":@"Fontes, tamanho e cores",@"IOSTimer":@"Cronômetro digital compacto",@"FPS Counter":@"Metal / taxa da tela",@"PiP Float":@"Três formatos flutuantes",@"VTimer":@"Aparência e controles",@"Satella":@"Instalação externa",@"AutoBoost":@"Utilitário"};
+    UILabel *section=[[UILabel alloc] initWithFrame:CGRectMake(15,65,250,18)];
+    section.text=@"MÓDULOS"; section.font=[UIFont systemFontOfSize:10 weight:UIFontWeightBold]; section.textColor=[UIColor colorWithWhite:0.55 alpha:1];
+    [self.panelScroll addSubview:section];
+    for (NSUInteger i=0;i<self.modules.count;i++) {
+        P14Module *module=self.modules[i];
+        CGFloat y=top+P14RowHeight*i;
+        UIView *row=[[UIView alloc] initWithFrame:CGRectMake(10,y+2,P14PanelWidth-20,P14RowHeight-5)];
+        row.backgroundColor=[UIColor colorWithWhite:1 alpha:0.06]; row.layer.cornerRadius=13;
         [self.panelScroll addSubview:row];
-        UILabel *label =
-            [[UILabel alloc] initWithFrame:CGRectMake(16.0,
-                                                      y,
-                                                      170.0,
-                                                      P14RowHeight)];
-
-        label.text = module.title;
-        label.textColor = UIColor.whiteColor;
-        label.font = [UIFont systemFontOfSize:16.0
-                                       weight:UIFontWeightSemibold];
-        label.adjustsFontSizeToFitWidth = YES;
-        label.minimumScaleFactor = 0.70;
-
+        UIImageView *symbol=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icons[module.title]?:@"circle"]];
+        symbol.frame=CGRectMake(20,y+16,25,25); symbol.contentMode=UIViewContentModeScaleAspectFit; symbol.tintColor=P14Accent();
+        [self.panelScroll addSubview:symbol];
+        UILabel *label=[[UILabel alloc] initWithFrame:CGRectMake(56,y+7,166,22)];
+        label.text=module.title; label.textColor=UIColor.whiteColor; label.font=[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
         [self.panelScroll addSubview:label];
-
-        UIButton *button =
-            [UIButton buttonWithType:UIButtonTypeSystem];
-
-        button.frame =
-            CGRectMake(P14PanelWidth - 106.0,
-                       y + 9.0,
-                       90.0,
-                       34.0);
-
-        button.tag = (NSInteger)i;
-        button.layer.cornerRadius = 10.0;
-
-        button.titleLabel.font =
-            [UIFont systemFontOfSize:14.0
-                              weight:UIFontWeightBold];
-
-        [button setTitleColor:UIColor.whiteColor
-                     forState:UIControlStateNormal];
-
-        [button addTarget:self
-                   action:@selector(tapModule:)
-         forControlEvents:UIControlEventTouchUpInside];
-
-        module.button = button;
-
+        UILabel *sub=[[UILabel alloc] initWithFrame:CGRectMake(56,y+29,166,18)];
+        sub.text=descs[module.title]?:@""; sub.font=[UIFont systemFontOfSize:10]; sub.textColor=[UIColor colorWithWhite:0.66 alpha:1];
+        [self.panelScroll addSubview:sub];
+        UIButton *button=[UIButton buttonWithType:UIButtonTypeSystem];
+        button.frame=CGRectMake(P14PanelWidth-88,y+10,68,34); button.tag=(NSInteger)i;
+        button.layer.cornerRadius=11; button.titleLabel.font=[UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(tapModule:) forControlEvents:UIControlEventTouchUpInside];
+        module.button=button;
         [self.panelScroll addSubview:button];
     }
-
-    UIButton *footer = [UIButton buttonWithType:UIButtonTypeSystem];
-    footer.frame = CGRectMake(8,panelHeight-32,P14PanelWidth-16,26);
-    [footer setTitle:@"Discord · discord.gg/8rrymDSh3s" forState:UIControlStateNormal];
+    UIButton *footer=[UIButton buttonWithType:UIButtonTypeSystem];
+    footer.frame=CGRectMake(10,height-40,P14PanelWidth-20,32);
+    [footer setTitle:@"Discord  /  8rrymDSh3s" forState:UIControlStateNormal];
     [footer setTitleColor:P14Accent() forState:UIControlStateNormal];
-    footer.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    footer.titleLabel.font=[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     [footer addTarget:self action:@selector(openDiscord) forControlEvents:UIControlEventTouchUpInside];
     [self.panelScroll addSubview:footer];
     [self.view addSubview:self.panel];
-
     [self refreshButtons];
 }
-
-
 - (void)openDiscord {
-    NSURL *url = [NSURL URLWithString:@"https://discord.gg/8rrymDSh3s"];
-    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    NSURL *url=[NSURL URLWithString:@"https://discord.gg/8rrymDSh3s"];
+    if(url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
 }
 
 - (void)updatePanelVisibilityAnimated:(BOOL)animated {
@@ -3904,6 +4002,7 @@ static void P14ReapplyAll(void) {
 
 __attribute__((constructor))
 static void P14Init(void) {
+    NSLog(@"[P14Menu] Build %@ loaded", P14BuildVersion);
     dispatch_async(dispatch_get_main_queue(), ^{
         [P14Menu bootAttempt:0];
 
