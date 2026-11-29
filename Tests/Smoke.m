@@ -41,6 +41,22 @@ static void Run(UIViewController *menu) {
         Press(button(@"VTimer"));
         Require(!card.superview && ![card valueForKey:@"link"],@"VTimer teardown failed");
     }
+    Press(button(@"DPad"));
+    UIView *pad=nil;
+    for (UIWindow *w in menu.view.window.windowScene.windows) {
+        pad=Find(w,@"VT14V1_P14DPadOverlay"); if(pad) break;
+    }
+    Require(pad!=nil,@"DPad overlay absent");
+    [pad layoutIfNeeded];
+    NSArray *arrows=[pad valueForKey:@"arrows"];
+    Require(arrows.count==4,@"DPad missing directions");
+    Require([pad valueForKey:@"moveButton"]!=nil && [pad valueForKey:@"resizeButton"]!=nil,@"DPad handles missing");
+    UIButton *up=arrows[0],*down=arrows[1],*left=arrows[2],*right=arrows[3];
+    Require(up.center.y<down.center.y && left.center.x<right.center.x,@"DPad geometry wrong");
+    Require(![pad pointInside:CGPointMake(pad.bounds.size.width/2,pad.bounds.size.height/2) withEvent:nil],@"DPad center intercepts touches");
+    // Simulator validates layout and lifecycle only; private input transport needs a real device.
+    Press(button(@"DPad"));
+    Require(!pad.superview,@"DPad teardown failed");
     for (NSString *name in @[@"Chrono",@"Floating Clock",@"Floating Stopwatch",@"PiP Float",@"IOSTimer",@"FPS Counter",@"LiveSplit"]) {
         Press(button(name));
         Require([button(name).accessibilityValue containsString:@"Ativo"],name);

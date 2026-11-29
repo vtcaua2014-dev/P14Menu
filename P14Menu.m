@@ -2890,6 +2890,7 @@ static void P14StopwatchStop(void) {
 static P14Window *gAutoBoostWindow;
 static UIButton *gAutoBoostButton;
 static BOOL gAutoBoostBusy = NO;
+static BOOL gDPadTouchActive = NO;
 static NSUInteger gAutoBoostSequence = 0;
 
 // In-process UIKit events only. Optional IOKit digitizer metadata; never dispatch
@@ -2926,8 +2927,9 @@ static BOOL P14BoostDeliver(UITouch *touch,UITouchPhase phase,CGPoint local,uint
         ((void(*)(id,SEL,NSInteger))objc_msgSend)(touch,phaseSel,phase);
         if(timeSel) ((void(*)(id,SEL,double))objc_msgSend)(touch,timeSel,NSProcessInfo.processInfo.systemUptime);
         P14FingerEventFn create=P14FingerEvent();
-        BOOL down=phase==UITouchPhaseBegan;
-        if(create) hid=create(kCFAllocatorDefault,mach_absolute_time(),0,identity,3,local.x,local.y,0,0,0,down,down,0);
+        BOOL down=phase==UITouchPhaseBegan || phase==UITouchPhaseMoved || phase==UITouchPhaseStationary;
+        uint32_t mask=phase==UITouchPhaseMoved ? 7 : 3;
+        if(create) hid=create(kCFAllocatorDefault,mach_absolute_time(),0,identity,mask,local.x,local.y,0,0,0,down,down,0);
         if(hid) {
             SEL setTouchHID=P14BoostSetter(touch,@"_setHidEvent:",@"_setHIDEvent:");
             SEL setEventHID=P14BoostSetter(event,@"_setHIDEvent:",@"_setHidEvent:");
@@ -3000,7 +3002,7 @@ __attribute__((objc_runtime_name("VT14V1_P14AutoBoostAction")))
 @end
 
 static void P14AutoBoostTapButton(void) {
-    if (gAutoBoostBusy || !gAutoBoostWindow) return;
+    if (gAutoBoostBusy || gDPadTouchActive || !gAutoBoostWindow) return;
     gAutoBoostBusy = YES;
     NSUInteger sequence = ++gAutoBoostSequence;
 
@@ -3094,6 +3096,337 @@ static void P14AutoBoostStop(void) {
     gAutoBoostWindow = nil;
 }
 
+
+
+#pragma mark - DPad: directional drag overlay
+
+typedef NS_ENUM(NSInteger,P14DPadDirection) {
+    P14DPadUp=0, P14DPadDown, P14DPadLeft, P14DPadRight
+};
+
+static UIWindow *P14DPadTargetWindow(UIWindow *overlay) {
+    if (!overlay || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) return nil;
+    NSArray<UIWindow *> *windows=overlay.windowScene ? overlay.windowScene.windows : UIApplication.sharedApplication.windows;
+    UIWindow *best=nil;
+    for (UIWindow *w in windows) {
+        if (w==overlay || w.hidden || w.alpha<0.01 || !w.rootViewController ||
+            [P14EmbeddedWindows() containsObject:w] || w.windowLevel>=UIWindowLevelAlert) continue;
+        if (w.isKeyWindow) return w;
+        if (!best || w.windowLevel>=best.windowLevel) best=w;
+    }
+    return best;
+}
+
+// One retained UITouch, one view, one identity: began -> moved -> ended/cancelled.
+// No click/target-action fallback. The game must actually accept the drag.
+__attribute__((objc_runtime_name("VT14V1_P14DPadDrag")))
+@interface P14DPadDrag : NSObject
+@property(nonatomic,strong) UITouch *touch;
+@property(nonatomic,weak) UIWindow *target;
+@property(nonatomic,strong) CADisplayLink *link;
+@property(nonatomic) CGPoint origin, point;
+@property(nonatomic) CGVector direction;
+@property(nonatomic) CGFloat distance, minDistance, maxDistance;
+@property(nonatomic) CFTimeInterval lastFrame;
+@property(nonatomic) BOOL released;
+@property(nonatomic) uint32_t identity;
+- (BOOL)begin:(P14DPadDirection)direction overlay:(UIWindow *)overlay;
+- (void)releaseFinger;
+- (void)cancel;
+@end
+
+@implementation P14DPadDrag
+- (BOOL)begin:(P14DPadDirection)direction overlay:(UIWindow *)overlay {
+    [self cancel];
+    if (gAutoBoostBusy || gDPadTouchActive) return NO;
+    UIWindow *target=P14DPadTargetWindow(overlay);
+    if (!target) return NO;
+    CGRect safe=UIEdgeInsetsInsetRect(target.bounds,target.safeAreaInsets);
+    if (safe.size.width<100 || safe.size.height<100) return NO;
+    self.origin=CGPointMake(CGRectGetMidX(safe),CGRectGetMidY(safe));
+    self.point=self.origin;
+    switch(direction) {
+        case P14DPadUp: self.direction=CGVectorMake(0,-1); break;
+        case P14DPadDown: self.direction=CGVectorMake(0,1); break;
+        case P14DPadLeft: self.direction=CGVectorMake(-1,0); break;
+        case P14DPadRight: self.direction=CGVectorMake(1,0); break;
+    }
+    CGFloat span=self.direction.dx!=0?safe.size.width:safe.size.height;
+    self.maxDistance=MAX(24,span*0.5-12);
+    self.minDistance=MIN(84,self.maxDistance);
+    self.distance=0; self.released=NO; self.lastFrame=CACurrentMediaTime();
+    static uint32_t nextID=100;
+    self.identity=++nextID;
+    UIView *hit=[target hitTest:self.origin withEvent:nil];
+    if (!hit) return NO;
+    @try {
+        UITouch *touch=[[UITouch alloc] init];
+        SEL win=P14BoostSetter(touch,@"_setWindow:",@"setWindow:");
+        SEL view=P14BoostSetter(touch,@"_setView:",@"setView:");
+        SEL location=NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
+        if (!win || !view || ![touch respondsToSelector:location]) return NO;
+        ((void(*)(id,SEL,id))objc_msgSend)(touch,win,target);
+        ((void(*)(id,SEL,id))objc_msgSend)(touch,view,hit);
+        ((void(*)(id,SEL,CGPoint,BOOL))objc_msgSend)(touch,location,self.origin,YES);
+        SEL count=P14BoostSetter(touch,@"_setTapCount:",@"setTapCount:");
+        if(count) ((void(*)(id,SEL,NSUInteger))objc_msgSend)(touch,count,1);
+        self.target=target;
+        self.touch=touch;
+        gDPadTouchActive=YES;
+        if (!P14BoostDeliver(touch,UITouchPhaseBegan,self.origin,self.identity)) {
+            self.touch=nil; self.target=nil; gDPadTouchActive=NO;
+            return NO;
+        }
+        self.link=[CADisplayLink displayLinkWithTarget:self selector:@selector(step:)];
+        self.link.preferredFramesPerSecond=60;
+        [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+        NSLog(@"[P14Menu DPad] began id=%u direction=%ld",self.identity,(long)direction);
+        return YES;
+    } @catch(NSException *e) {
+        NSLog(@"[P14Menu DPad] begin failed: %@",e.reason);
+        [self cancel]; return NO;
+    }
+}
+- (void)step:(CADisplayLink *)sender {
+    if (!self.touch) { [self cancel]; return; }
+    if (!self.target || self.target.hidden || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) {
+        [self cancel]; return;
+    }
+    CFTimeInterval now=CACurrentMediaTime();
+    CGFloat dt=MAX(0.001,MIN(0.035,now-self.lastFrame));
+    self.lastFrame=now;
+    CGFloat limit=self.released ? MAX(self.minDistance,self.distance) : self.maxDistance;
+    CGFloat next=MIN(limit,self.distance+dt*850);
+    if (next>self.distance) {
+        CGPoint point=CGPointMake(self.origin.x+self.direction.dx*next,self.origin.y+self.direction.dy*next);
+        @try {
+            SEL location=NSSelectorFromString(@"_setLocationInWindow:resetPrevious:");
+            ((void(*)(id,SEL,CGPoint,BOOL))objc_msgSend)(self.touch,location,point,NO);
+            self.point=point;
+            if (!P14BoostDeliver(self.touch,UITouchPhaseMoved,point,self.identity)) {
+                [self cancel]; return;
+            }
+            self.distance=next;
+        } @catch(NSException *e) {
+            NSLog(@"[P14Menu DPad] move failed: %@",e.reason);
+            [self cancel]; return;
+        }
+    }
+    if (self.released && self.distance>=self.minDistance) [self finish:UITouchPhaseEnded];
+    // At the edge, keep the same contact active until release; never teleport.
+}
+- (void)releaseFinger {
+    if(!self.touch) return;
+    self.released=YES;
+    if(self.distance>=self.minDistance) [self finish:UITouchPhaseEnded];
+}
+- (void)finish:(UITouchPhase)phase {
+    [self.link invalidate]; self.link=nil;
+    UITouch *touch=self.touch;
+    if (!touch) return;
+    self.touch=nil; self.target=nil;
+    BOOL sent=P14BoostDeliver(touch,phase,self.point,self.identity);
+    gDPadTouchActive=NO;
+    NSLog(@"[P14Menu DPad] %@ id=%u distance=%.1f sent=%d",phase==UITouchPhaseEnded?@"ended":@"cancelled",self.identity,self.distance,sent);
+}
+- (void)cancel { [self finish:UITouchPhaseCancelled]; }
+@end
+
+__attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
+@interface P14DPadOverlay : UIView
+@property(nonatomic,strong) NSArray<UIButton *> *arrows;
+@property(nonatomic,strong) UIButton *moveButton,*resizeButton;
+@property(nonatomic,strong) P14DPadDrag *dragSession;
+@property(nonatomic,weak) UIButton *pressed;
+@property(nonatomic) NSUInteger request;
+@property(nonatomic) CGFloat resizeStart;
+- (void)clamp;
+- (void)cancelDrag;
+- (void)saveLayout;
+@end
+
+@implementation P14DPadOverlay
+- (UIButton *)makeButton:(NSString *)symbol label:(NSString *)label {
+    UIButton *b=[UIButton buttonWithType:UIButtonTypeCustom];
+    b.backgroundColor=[UIColor colorWithRed:0.12 green:0.08 blue:0.09 alpha:0.90];
+    b.layer.borderColor=[UIColor colorWithWhite:1 alpha:0.18].CGColor;
+    b.layer.borderWidth=0.8;
+    b.layer.cornerCurve=kCACornerCurveContinuous;
+    b.tintColor=UIColor.whiteColor;
+    [b setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+    b.accessibilityLabel=label;
+    b.exclusiveTouch=YES;
+    return b;
+}
+- (instancetype)initWithFrame:(CGRect)frame {
+    if(!(self=[super initWithFrame:frame])) return nil;
+    self.backgroundColor=UIColor.clearColor;
+    self.multipleTouchEnabled=NO;
+    self.dragSession=[P14DPadDrag new];
+    NSMutableArray *buttons=[NSMutableArray array];
+    NSArray *icons=@[@"arrow.up",@"arrow.down",@"arrow.left",@"arrow.right"];
+    NSArray *labels=@[@"Arrastar para cima",@"Arrastar para baixo",@"Arrastar para a esquerda",@"Arrastar para a direita"];
+    for(NSInteger i=0;i<4;i++) {
+        UIButton *b=[self makeButton:icons[i] label:labels[i]];
+        b.tag=i;
+        [b addTarget:self action:@selector(pressDown:) forControlEvents:UIControlEventTouchDown];
+        [b addTarget:self action:@selector(pressUp:) forControlEvents:UIControlEventTouchUpInside|UIControlEventTouchUpOutside];
+        [b addTarget:self action:@selector(pressCancel:) forControlEvents:UIControlEventTouchCancel];
+        [self addSubview:b]; [buttons addObject:b];
+    }
+    self.arrows=buttons.copy;
+    self.moveButton=[self makeButton:@"arrow.up.and.down.and.arrow.left.and.right" label:@"Mover DPad"];
+    self.resizeButton=[self makeButton:@"arrow.up.left.and.arrow.down.right" label:@"Redimensionar DPad"];
+    [self addSubview:self.moveButton]; [self addSubview:self.resizeButton];
+    [self.moveButton addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(move:)]];
+    [self.resizeButton addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resize:)]];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(interrupted:) name:UIApplicationWillResignActiveNotification object:nil];
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat s=MIN(self.bounds.size.width,self.bounds.size.height);
+    CGFloat b=s*0.29,mid=s*0.5;
+    self.arrows[0].frame=CGRectMake(mid-b/2,0,b,b);
+    self.arrows[1].frame=CGRectMake(mid-b/2,s-b,b,b);
+    self.arrows[2].frame=CGRectMake(0,mid-b/2,b,b);
+    self.arrows[3].frame=CGRectMake(s-b,mid-b/2,b,b);
+    CGFloat handle=MAX(28,MIN(38,s*0.18));
+    self.moveButton.frame=CGRectMake(s-handle,0,handle,handle);
+    self.resizeButton.frame=CGRectMake(s-handle,s-handle,handle,handle);
+    UIImageSymbolConfiguration *arrows=[UIImageSymbolConfiguration configurationWithPointSize:b*0.46 weight:UIImageSymbolWeightBold];
+    UIImageSymbolConfiguration *handles=[UIImageSymbolConfiguration configurationWithPointSize:handle*0.45 weight:UIImageSymbolWeightSemibold];
+    for(UIButton *button in self.arrows) {
+        button.layer.cornerRadius=b*0.24;
+        [button setPreferredSymbolConfiguration:arrows forImageInState:UIControlStateNormal];
+    }
+    for(UIButton *button in @[self.moveButton,self.resizeButton]) {
+        button.layer.cornerRadius=handle*0.27;
+        [button setPreferredSymbolConfiguration:handles forImageInState:UIControlStateNormal];
+    }
+}
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)event {
+    // Empty center and gaps must not intercept the game's real gestures.
+    for(UIView *v in self.subviews) if(!v.hidden && v.userInteractionEnabled && CGRectContainsPoint(v.frame,p)) return YES;
+    return NO;
+}
+- (void)pressDown:(UIButton *)button {
+    [self cancelDrag];
+    self.pressed=button;
+    button.backgroundColor=[UIColor colorWithWhite:0.38 alpha:0.92];
+    NSUInteger token=++self.request;
+    // Start outside the original hardware event dispatch.
+    dispatch_async(dispatch_get_main_queue(),^{
+        if(token!=self.request || self.pressed!=button || !self.window) return;
+        if (![self.dragSession begin:(P14DPadDirection)button.tag overlay:self.window]) {
+            button.backgroundColor=[UIColor colorWithRed:0.45 green:0.14 blue:0.16 alpha:0.92];
+            button.accessibilityValue=@"Envio indisponível";
+            NSLog(@"[P14Menu DPad] no compatible in-app drag transport");
+        } else button.accessibilityValue=nil;
+    });
+}
+- (void)pressUp:(UIButton *)button {
+    NSUInteger token=self.request;
+    dispatch_async(dispatch_get_main_queue(),^{
+        if(token!=self.request || self.pressed!=button) return;
+        [self.dragSession releaseFinger]; [self restoreButton];
+    });
+}
+- (void)pressCancel:(UIButton *)button {
+    if (self.pressed==button) [self cancelDrag];
+}
+- (void)restoreButton {
+    self.pressed.backgroundColor=[UIColor colorWithRed:0.12 green:0.08 blue:0.09 alpha:0.90];
+    self.pressed=nil;
+}
+- (void)cancelDrag {
+    ++self.request; [self.dragSession cancel]; [self restoreButton];
+}
+- (void)interrupted:(NSNotification *)note { [self cancelDrag]; }
+- (void)clamp {
+    if(!self.superview) return;
+    CGRect safe=UIEdgeInsetsInsetRect(self.superview.bounds,self.superview.safeAreaInsets);
+    CGFloat maximum=MIN(320,MIN(safe.size.width,safe.size.height));
+    if(maximum<1) return;
+    CGFloat size=MIN(maximum,MAX(MIN(110,maximum),self.bounds.size.width));
+    self.bounds=CGRectMake(0,0,size,size);
+    CGFloat half=size/2;
+    self.center=CGPointMake(MAX(CGRectGetMinX(safe)+half,MIN(self.center.x,CGRectGetMaxX(safe)-half)),
+                            MAX(CGRectGetMinY(safe)+half,MIN(self.center.y,CGRectGetMaxY(safe)-half)));
+    [self setNeedsLayout];
+}
+- (void)saveLayout {
+    if(!self.superview) return;
+    CGRect safe=UIEdgeInsetsInsetRect(self.superview.bounds,self.superview.safeAreaInsets);
+    if(safe.size.width<=0 || safe.size.height<=0) return;
+    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+    [d setDouble:self.bounds.size.width forKey:@"VT14.DPad.Size"];
+    [d setDouble:(self.center.x-safe.origin.x)/safe.size.width forKey:@"VT14.DPad.X"];
+    [d setDouble:(self.center.y-safe.origin.y)/safe.size.height forKey:@"VT14.DPad.Y"];
+}
+- (void)move:(UIPanGestureRecognizer *)g {
+    if(!self.superview) return;
+    if(g.state==UIGestureRecognizerStateBegan) [self cancelDrag];
+    CGPoint d=[g translationInView:self.superview];
+    self.center=CGPointMake(self.center.x+d.x,self.center.y+d.y);
+    [g setTranslation:CGPointZero inView:self.superview]; [self clamp];
+    if(g.state==UIGestureRecognizerStateEnded || g.state==UIGestureRecognizerStateCancelled) [self saveLayout];
+}
+- (void)resize:(UIPanGestureRecognizer *)g {
+    if(!self.superview) return;
+    if(g.state==UIGestureRecognizerStateBegan) { [self cancelDrag]; self.resizeStart=self.bounds.size.width; }
+    CGPoint d=[g translationInView:self.superview];
+    CGFloat size=MAX(110,MIN(320,self.resizeStart+(d.x+d.y)*0.5));
+    self.bounds=CGRectMake(0,0,size,size); [self clamp];
+    if(g.state==UIGestureRecognizerStateEnded || g.state==UIGestureRecognizerStateCancelled) [self saveLayout];
+}
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
+@end
+
+__attribute__((objc_runtime_name("VT14V1_P14DPadController")))
+@interface P14DPadController : UIViewController
+@property(nonatomic,strong) P14DPadOverlay *pad;
+@end
+@implementation P14DPadController
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews]; [self.pad clamp];
+}
+@end
+
+static P14Window *gDPadWindow;
+static P14DPadOverlay *gDPadOverlay;
+static void P14DPadStart(void) {
+    if(gDPadWindow) { gDPadWindow.hidden=NO; return; }
+    UIWindowScene *scene=P14ForegroundWindowScene();
+    if(!scene && !UIApplication.sharedApplication.keyWindow) return;
+    P14Window *window=scene?[[P14Window alloc] initWithWindowScene:scene]:[[P14Window alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    window.windowLevel=UIWindowLevelAlert+95;
+    window.backgroundColor=UIColor.clearColor;
+    P14DPadController *vc=[P14DPadController new];
+    vc.view.backgroundColor=UIColor.clearColor;
+    window.rootViewController=vc;
+    [P14EmbeddedWindows() addObject:window];
+    CGRect safe=UIEdgeInsetsInsetRect(vc.view.bounds,vc.view.safeAreaInsets);
+    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+    [d registerDefaults:@{@"VT14.DPad.Size":@168,@"VT14.DPad.X":@0.30,@"VT14.DPad.Y":@0.76}];
+    CGFloat size=MAX(110,MIN(320,[d doubleForKey:@"VT14.DPad.Size"]));
+    P14DPadOverlay *pad=[[P14DPadOverlay alloc] initWithFrame:CGRectMake(0,0,size,size)];
+    pad.center=CGPointMake(safe.origin.x+safe.size.width*[d doubleForKey:@"VT14.DPad.X"],
+                           safe.origin.y+safe.size.height*[d doubleForKey:@"VT14.DPad.Y"]);
+    [vc.view addSubview:pad]; vc.pad=pad;
+    gDPadWindow=window; gDPadOverlay=pad;
+    window.hidden=NO;
+    [pad clamp];
+}
+static void P14DPadStop(void) {
+    [gDPadOverlay cancelDrag];
+    [gDPadOverlay saveLayout];
+    [gDPadOverlay removeFromSuperview]; gDPadOverlay=nil;
+    gDPadWindow.hidden=YES;
+    gDPadWindow.rootViewController=nil;
+    [P14EmbeddedWindows() removeObject:gDPadWindow];
+    gDPadWindow=nil;
+}
 
 #pragma mark - Atribuição de janelas por dylib
 
@@ -3307,7 +3640,10 @@ static P14Menu *gMenu;
     P14Module *stopwatch=P14MakeModule(@"Floating Stopwatch",nil,YES,NO);
     stopwatch.startBlock=^{P14StopwatchStart();};
     stopwatch.stopBlock=^{P14StopwatchStop();};
-    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch];
+    P14Module *dpad=P14MakeModule(@"DPad",nil,NO,NO);
+    dpad.startBlock=^{P14DPadStart();};
+    dpad.stopBlock=^{P14DPadStop();};
+    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch, dpad];
 
     [self buildIcon];
     [self buildPanel];
@@ -3487,8 +3823,8 @@ static P14Menu *gMenu;
     self.panelScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 74, w, 426)];
     self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleWidth;
     [body addSubview:self.panelScroll];
-    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"Satella":@"arrow.up.right.square"};
-    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"AutoBoost", @"Satella"]];
+    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"DPad":@"dpad.fill", @"Satella":@"arrow.up.right.square"};
+    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"DPad", @"AutoBoost", @"Satella"]];
     CGFloat y = 0;
     for (NSArray *group in groups) {
         UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(18, y, w - 36, 24)];
@@ -3770,7 +4106,10 @@ static P14Menu *gMenu;
             [self showToast:@"VTimer precisa de uma janela ativa." duration:2];
             return;
         }
-        if (module.exclusive && self.panelVisible) [self tapIcon];
+        if ([module.title isEqualToString:@"DPad"] && !gDPadOverlay.superview) {
+            [self showToast:@"DPad precisa de uma janela ativa." duration:2]; return;
+        }
+        if ((module.exclusive || [module.title isEqualToString:@"DPad"]) && self.panelVisible) [self tapIcon];
         module.loaded = YES;
         module.active = YES;
         return;
