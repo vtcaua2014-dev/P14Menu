@@ -1,4 +1,4 @@
-name: P14Menu v1.0
+name: P14Menu v1.1
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: P14Menu-v1.0-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: P14Menu-v1.1-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/iphoneos/P14Menu.dylib
             build/iphoneos/manifest.json

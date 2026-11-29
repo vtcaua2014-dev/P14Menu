@@ -1,6 +1,7 @@
 // Exercise the compiled simulator dylib through the menu's real UIKit controls.
 #import <UIKit/UIKit.h>
 #import <dlfcn.h>
+#import <objc/message.h>
 
 static void Require(BOOL condition, NSString *message) {
     if (!condition) [NSException raise:@"SmokeFailure" format:@"%@", message];
@@ -48,11 +49,14 @@ static void Run(UIViewController *menu) {
                 live = Find(w,@"VT14V1_P14LiveView"); if (live) break;
             }
             Require(live != nil,@"LiveSplit absent");
-            Press([live valueForKey:@"runButton"]);
-            Press([live valueForKey:@"runButton"]);
-            Press([live valueForKey:@"runButton"]);
-            for (int i=0;i<3;i++) Press([live valueForKey:@"splitButton"]);
-            Require([[NSUserDefaults.standardUserDefaults arrayForKey:@"VT14.LiveSplit.PB3"] count]==3,@"PB was not persisted");
+            Require(CGRectGetWidth(live.bounds)<=160 && CGRectGetHeight(live.bounds)<=44,@"LiveSplit is not compact");
+            for (UIView *v in live.subviews) Require(![v isKindOfClass:UIButton.class],@"Unexpected LiveSplit controls");
+            ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"toggleRun"));
+            Require([[live valueForKey:@"state"] integerValue]==1,@"LiveSplit failed to start");
+            ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"toggleRun"));
+            Require([[live valueForKey:@"state"] integerValue]==2,@"LiveSplit failed to pause");
+            ((void(*)(id,SEL))objc_msgSend)(live,NSSelectorFromString(@"resetRun"));
+            Require([[live valueForKey:@"state"] integerValue]==0,@"LiveSplit failed to reset");
         }
         Press(button(name));
     }

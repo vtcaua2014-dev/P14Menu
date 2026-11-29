@@ -59,7 +59,7 @@ if __name__ == "__main__":
         assert result["uuid"] and commit.encode()+b"\0" in data
         assert {"VT14V1_P14Menu","VT14V1_P14VTimerCard","VT14V1_P14LiveView","VT14V1_P14FPSView"} <= set(classes)
         assert len(classes) == len(set(classes)) and all(c.startswith("VT14V1_") for c in classes)
-        result.update(version="1.0", commit=commit)
+        result.update(version="1.1", commit=commit)
         result["source_sha256"] = {str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in
             map(Path, ["P14Menu.m","TitanOne.h","DSDigital.h","assets/VT14.jpg","assets/Fonts/Electrolize-Regular.ttf"])}
     print(json.dumps(result, indent=2))
