@@ -26,6 +26,114 @@
 static NSString *const P14BuildVersion = @"1.0";
 static NSString *const P14Commit = @P14_COMMIT;
 
+// Local language choice is isolated from the host application's locale.
+static NSString *const P14LanguageKey=@"VT14.Menu.Language";
+static NSArray<NSString *> *P14LanguageCodes(void) { return @[@"pt",@"fr",@"en",@"zh",@"de",@"es"]; }
+static NSArray<NSString *> *P14LanguageNames(void) { return @[@"Português",@"Français",@"English",@"中文",@"Deutsch",@"Español"]; }
+static NSString *P14Language(void) {
+    NSString *code=[NSUserDefaults.standardUserDefaults stringForKey:P14LanguageKey];
+    return [P14LanguageCodes() containsObject:code]?code:@"pt";
+}
+static NSDictionary<NSString *,NSArray<NSString *> *> *P14Translations(void) {
+    static NSDictionary *table; static dispatch_once_t once;
+    dispatch_once(&once,^{ table=@{
+        @"Idioma":@[@"Language",@"Langue",@"语言",@"Sprache",@"Idioma"],
+        @"Escolha seu idioma":@[@"Choose your language",@"Choisissez votre langue",@"选择语言",@"Sprache auswählen",@"Elige tu idioma"],
+        @"Fechar":@[@"Close",@"Fermer",@"关闭",@"Schließen",@"Cerrar"],
+        @"Fechar menu":@[@"Close menu",@"Fermer le menu",@"关闭菜单",@"Menü schließen",@"Cerrar menú"],
+        @"CRONÔMETROS":@[@"TIMERS",@"CHRONOMÈTRES",@"计时器",@"STOPPUHREN",@"CRONÓMETROS"],
+        @"FERRAMENTAS":@[@"TOOLS",@"OUTILS",@"工具",@"WERKZEUGE",@"HERRAMIENTAS"],
+        @"Ativar":@[@"Enable",@"Activer",@"启用",@"Aktivieren",@"Activar"],
+        @"●  Ativo":@[@"●  Active",@"●  Actif",@"●  已启用",@"●  Aktiv",@"●  Activo"],
+        @"Abrir ↗":@[@"Open ↗",@"Ouvrir ↗",@"打开 ↗",@"Öffnen ↗",@"Abrir ↗"],
+        @"Iniciar":@[@"Start",@"Démarrer",@"开始",@"Starten",@"Iniciar"],
+        @"Pausar":@[@"Pause",@"Pause",@"暂停",@"Pausieren",@"Pausar"],
+        @"Reiniciar":@[@"Reset",@"Réinitialiser",@"重置",@"Zurücksetzen",@"Reiniciar"],
+        @"INICIAR":@[@"START",@"DÉMARRER",@"开始",@"START",@"INICIAR"],
+        @"PAUSAR":@[@"PAUSE",@"PAUSE",@"暂停",@"PAUSE",@"PAUSAR"],
+        @"VOLTAR":@[@"RESUME",@"REPRENDRE",@"继续",@"FORTSETZEN",@"CONTINUAR"],
+        @"Chrono 4.0 · Ajustes":@[@"Chrono 4.0 · Settings",@"Chrono 4.0 · Réglages",@"Chrono 4.0 · 设置",@"Chrono 4.0 · Einstellungen",@"Chrono 4.0 · Ajustes"],
+        @"Tamanho":@[@"Size",@"Taille",@"大小",@"Größe",@"Tamaño"],
+        @"Arredondamento":@[@"Corner radius",@"Arrondi",@"圆角",@"Eckenradius",@"Redondeo"],
+        @"Cor dos dígitos":@[@"Digit color",@"Couleur des chiffres",@"数字颜色",@"Ziffernfarbe",@"Color de dígitos"],
+        @"Fundo":@[@"Background",@"Fond",@"背景",@"Hintergrund",@"Fondo"],
+        @"Opacidade":@[@"Opacity",@"Opacité",@"不透明度",@"Deckkraft",@"Opacidad"],
+        @"Animação dos dígitos":@[@"Digit animation",@"Animation des chiffres",@"数字动画",@"Ziffernanimation",@"Animación de dígitos"],
+        @"Milissegundos":@[@"Milliseconds",@"Millisecondes",@"毫秒",@"Millisekunden",@"Milisegundos"],
+        @"Escurecer após 3 segundos":@[@"Dim after 3 seconds",@"Assombrir après 3 s",@"3秒后变暗",@"Nach 3 s abdunkeln",@"Atenuar tras 3 segundos"],
+        @"Trocar fonte":@[@"Change font",@"Changer la police",@"更换字体",@"Schrift ändern",@"Cambiar fuente"],
+        @"Cor do fundo":@[@"Background color",@"Couleur du fond",@"背景颜色",@"Hintergrundfarbe",@"Color de fondo"],
+        @"Opacidade do fundo":@[@"Background opacity",@"Opacité du fond",@"背景不透明度",@"Hintergrunddeckkraft",@"Opacidad del fondo"],
+        @"Mostrar décimos":@[@"Show tenths",@"Afficher les dixièmes",@"显示十分之一秒",@"Zehntel anzeigen",@"Mostrar décimas"],
+        @"Mostrar milissegundos":@[@"Show milliseconds",@"Afficher les millisecondes",@"显示毫秒",@"Millisekunden anzeigen",@"Mostrar milisegundos"],
+        @"Cor da fonte":@[@"Font color",@"Couleur du texte",@"字体颜色",@"Schriftfarbe",@"Color de fuente"],
+        @"Fonte":@[@"Font",@"Police",@"字体",@"Schriftart",@"Fuente"],
+        @"Escolher foto de fundo":@[@"Choose background photo",@"Choisir une photo de fond",@"选择背景照片",@"Hintergrundfoto wählen",@"Elegir foto de fondo"],
+        @"Remover foto":@[@"Remove photo",@"Supprimer la photo",@"移除照片",@"Foto entfernen",@"Eliminar foto"],
+        @"seg":@[@"sec",@"s",@"秒",@"Sek.",@"seg"],
+        @"min":@[@"min",@"min",@"分",@"Min.",@"min"],
+        @"h":@[@"h",@"h",@"时",@"h",@"h"],
+        @"Link inválido.":@[@"Invalid link.",@"Lien invalide.",@"链接无效。",@"Ungültiger Link.",@"Enlace no válido."],
+        @"VTimer precisa de uma janela ativa.":@[@"VTimer needs an active window.",@"VTimer nécessite une fenêtre active.",@"VTimer 需要活动窗口。",@"VTimer benötigt ein aktives Fenster.",@"VTimer necesita una ventana activa."],
+        @"DPad precisa de uma janela ativa.":@[@"DPad needs an active window.",@"DPad nécessite une fenêtre active.",@"DPad 需要活动窗口。",@"DPad benötigt ein aktives Fenster.",@"DPad necesita una ventana activa."],
+        @"Arquivo do módulo inválido.":@[@"Invalid module file.",@"Fichier de module invalide.",@"模块文件无效。",@"Ungültige Moduldatei.",@"Archivo de módulo no válido."],
+        @"Iniciar ou pausar":@[@"Start or pause",@"Démarrer ou mettre en pause",@"开始或暂停",@"Starten oder pausieren",@"Iniciar o pausar"],
+        @"Cor; segure para mudar fonte":@[@"Color; hold to change font",@"Couleur ; maintenir pour changer la police",@"颜色；长按更换字体",@"Farbe; halten zum Schriftwechsel",@"Color; mantén para cambiar la fuente"],
+        @"Trocar formato do cronômetro":@[@"Change timer format",@"Changer le format du chronomètre",@"切换计时器格式",@"Stoppuhrformat ändern",@"Cambiar formato del cronómetro"],
+        @"AutoBoost, três toques":@[@"AutoBoost, three taps",@"AutoBoost, trois appuis",@"AutoBoost，三次点击",@"AutoBoost, drei Berührungen",@"AutoBoost, tres toques"],
+        @"Envio indisponível":@[@"Input unavailable",@"Entrée indisponible",@"输入不可用",@"Eingabe nicht verfügbar",@"Entrada no disponible"],
+        @"Arrastar para cima":@[@"Swipe up",@"Glisser vers le haut",@"向上滑动",@"Nach oben wischen",@"Deslizar hacia arriba"],
+        @"Arrastar para baixo":@[@"Swipe down",@"Glisser vers le bas",@"向下滑动",@"Nach unten wischen",@"Deslizar hacia abajo"],
+        @"Arrastar para a esquerda":@[@"Swipe left",@"Glisser à gauche",@"向左滑动",@"Nach links wischen",@"Deslizar a la izquierda"],
+        @"Arrastar para a direita":@[@"Swipe right",@"Glisser à droite",@"向右滑动",@"Nach rechts wischen",@"Deslizar a la derecha"],
+        @"Mover DPad":@[@"Move DPad",@"Déplacer le DPad",@"移动方向键",@"DPad verschieben",@"Mover DPad"],
+        @"Redimensionar DPad":@[@"Resize DPad",@"Redimensionner le DPad",@"调整方向键大小",@"DPad-Größe ändern",@"Cambiar tamaño del DPad"],
+        @"LiveSplit. Toque para iniciar ou pausar; dois toques para zerar.":@[@"LiveSplit. Tap to start or pause; double-tap to reset.",@"LiveSplit. Touchez pour démarrer ou mettre en pause ; deux appuis pour réinitialiser.",@"LiveSplit。轻触开始或暂停，双击重置。",@"LiveSplit. Tippen zum Starten oder Pausieren; doppeltippen zum Zurücksetzen.",@"LiveSplit. Toca para iniciar o pausar; dos toques para reiniciar."],
+        @"Floating Stopwatch. Um toque inicia ou pausa, dois zeram, segure para trocar a fonte.":@[@"Floating Stopwatch. Tap to start or pause, double-tap to reset, hold to change font.",@"Floating Stopwatch. Touchez pour démarrer ou mettre en pause, deux appuis pour réinitialiser, maintenez pour changer la police.",@"Floating Stopwatch。轻触开始或暂停，双击重置，长按更换字体。",@"Floating Stopwatch. Tippen zum Starten oder Pausieren, doppeltippen zum Zurücksetzen, halten zum Schriftwechsel.",@"Floating Stopwatch. Toca para iniciar o pausar, dos toques para reiniciar, mantén para cambiar la fuente."],
+        @"Desempenho. Toque para ver a origem e o tempo por quadro.":@[@"Performance. Tap for source and frame time.",@"Performance. Touchez pour la source et le temps par image.",@"性能。轻触查看来源和帧时间。",@"Leistung. Tippen für Quelle und Framezeit.",@"Rendimiento. Toca para ver la fuente y el tiempo por fotograma."],
+        @"Metal · apresentados":@[@"Metal · presented",@"Metal · présentées",@"Metal · 已呈现",@"Metal · dargestellt",@"Metal · presentados"],
+        @"DisplayLink · estimativa UI":@[@"DisplayLink · UI estimate",@"DisplayLink · estimation UI",@"DisplayLink · 界面估算",@"DisplayLink · UI-Schätzung",@"DisplayLink · estimación UI"],
+        @"Tela até %ld Hz · plist ProMotion %@":@[@"Screen up to %ld Hz · ProMotion plist %@",@"Écran jusqu’à %ld Hz · plist ProMotion %@",@"屏幕最高 %ld Hz · ProMotion plist %@",@"Display bis %ld Hz · ProMotion plist %@",@"Pantalla hasta %ld Hz · plist ProMotion %@"],
+        @"sim":@[@"yes",@"oui",@"是",@"ja",@"sí"],
+        @"não":@[@"no",@"non",@"否",@"nein",@"no"]
+    }; });
+    return table;
+}
+static NSUInteger P14LanguageColumn(NSString *code) {
+    return [@[@"en",@"fr",@"zh",@"de",@"es"] indexOfObject:code];
+}
+static NSString *P14TranslateFor(NSString *key,NSString *code) {
+    if(!key) return nil;
+    NSUInteger index=P14LanguageColumn(code);
+    NSArray *values=P14Translations()[key];
+    return index!=NSNotFound && index<values.count ? values[index] : key;
+}
+static NSString *P14T(NSString *key) { return P14TranslateFor(key,P14Language()); }
+static NSString *P14Relocalize(NSString *value,NSString *oldCode) {
+    if(!value) return nil;
+    for(NSString *key in P14Translations()) {
+        if([value isEqualToString:P14TranslateFor(key,oldCode)]) return P14T(key);
+    }
+    return value;
+}
+static void P14RelocalizeView(UIView *view,NSString *oldCode) {
+    if([view isKindOfClass:UILabel.class]) {
+        UILabel *l=(UILabel *)view;
+        NSString *next=P14Relocalize(l.text,oldCode);
+        if(![next isEqualToString:l.text] && next) l.text=next;
+    }
+    if([view isKindOfClass:UIButton.class]) {
+        UIButton *b=(UIButton *)view;
+        NSString *title=[b titleForState:UIControlStateNormal];
+        NSString *next=P14Relocalize(title,oldCode);
+        if(next && ![next isEqualToString:title]) [b setTitle:next forState:UIControlStateNormal];
+    }
+    NSString *label=view.accessibilityLabel;
+    if(label) view.accessibilityLabel=P14Relocalize(label,oldCode);
+    for(UIView *child in view.subviews) P14RelocalizeView(child,oldCode);
+}
+
+
 static NSString *P14LoadedIdentity(void) {
     Dl_info info = {0};
     if (!dladdr((const void *)&P14LoadedIdentity, &info) || !info.dli_fbase) return @"UUID indisponível";
@@ -432,7 +540,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     self.settings.hidden = YES;
     [root addSubview:self.settings];
 
-    UILabel *title = [self labelWithText:@"Chrono 4.0 · Ajustes" frame:CGRectMake(16, 12, 200, 28)];
+    UILabel *title = [self labelWithText:P14T(@"Chrono 4.0 · Ajustes") frame:CGRectMake(16, 12, 200, 28)];
     title.font = [UIFont boldSystemFontOfSize:18];
     [self.settings addSubview:title];
 
@@ -444,7 +552,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     [self.settings addSubview:close];
 
     // Tamanho
-    [self.settings addSubview:[self labelWithText:@"Tamanho" frame:CGRectMake(16, 52, 80, 24)]];
+    [self.settings addSubview:[self labelWithText:P14T(@"Tamanho") frame:CGRectMake(16, 52, 80, 24)]];
     self.sizeValueLabel = [self labelWithText:@"100%" frame:CGRectMake(W - 76, 52, 60, 24)];
     self.sizeValueLabel.textAlignment = NSTextAlignmentRight;
     [self.settings addSubview:self.sizeValueLabel];
@@ -454,7 +562,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     [self.settings addSubview:sz];
 
     // Arredondamento
-    [self.settings addSubview:[self labelWithText:@"Arredondamento" frame:CGRectMake(16, 120, 120, 24)]];
+    [self.settings addSubview:[self labelWithText:P14T(@"Arredondamento") frame:CGRectMake(16, 120, 120, 24)]];
     self.roundValueLabel = [self labelWithText:@"10" frame:CGRectMake(W - 76, 120, 60, 24)];
     self.roundValueLabel.textAlignment = NSTextAlignmentRight;
     [self.settings addSubview:self.roundValueLabel];
@@ -464,10 +572,10 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     [self.settings addSubview:rd];
 
     // Cor dos numeros (tag 100+i) e do fundo (tag 200+i)
-    [self.settings addSubview:[self labelWithText:@"Cor dos dígitos" frame:CGRectMake(16, 190, 120, 24)]];
+    [self.settings addSubview:[self labelWithText:P14T(@"Cor dos dígitos") frame:CGRectMake(16, 190, 120, 24)]];
     [self addSwatchRowAtY:218 tagBase:100 colors:self.palette];
 
-    [self.settings addSubview:[self labelWithText:@"Fundo" frame:CGRectMake(16, 258, 140, 24)]];
+    [self.settings addSubview:[self labelWithText:P14T(@"Fundo") frame:CGRectMake(16, 258, 140, 24)]];
     NSArray *bgs = @[
         [UIColor colorWithRed:0.02 green:0.03 blue:0.04 alpha:1],
         [UIColor colorWithWhite:0.18 alpha:1],
@@ -477,13 +585,13 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
         [UIColor colorWithWhite:0 alpha:0.35]
     ];
     [self addSwatchRowAtY:286 tagBase:200 colors:bgs];
-    [self.settings addSubview:[self labelWithText:@"Opacidade" frame:CGRectMake(16, 322, 150, 24)]];
+    [self.settings addSubview:[self labelWithText:P14T(@"Opacidade") frame:CGRectMake(16, 322, 150, 24)]];
     UISlider *opacity = [[UISlider alloc] initWithFrame:CGRectMake(16, 348, W-32, 28)];
     opacity.minimumValue = 0.25; opacity.maximumValue = 1; opacity.value = self.opacity;
     opacity.tintColor = P14Accent();
     [opacity addTarget:self action:@selector(opacityChanged:) forControlEvents:UIControlEventValueChanged];
     [self.settings addSubview:opacity];
-    NSArray *labels = @[@"Animação dos dígitos",@"Milissegundos",@"Escurecer após 3 segundos"];
+    NSArray *labels = @[P14T(@"Animação dos dígitos"),P14T(@"Milissegundos"),P14T(@"Escurecer após 3 segundos")];
     BOOL states[] = {self.rolling,self.showMS,self.autoDim};
     for (NSInteger i=0;i<3;i++) {
         CGFloat y = 386+i*38;
@@ -705,7 +813,7 @@ __attribute__((objc_runtime_name("VT14V1_P14LiveView")))
     UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onTap)];
     [self addGestureRecognizer:tap];
     [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
-    self.accessibilityLabel=@"LiveSplit. Toque para iniciar ou pausar; dois toques para zerar.";
+    self.accessibilityLabel=P14T(@"LiveSplit. Toque para iniciar ou pausar; dois toques para zerar.");
     [self resetRun];
     return self;
 }
@@ -929,9 +1037,9 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
                     forMode:NSRunLoopCommonModes];
 
     [self addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(resizeClock:)]];
-    self.playBtn.accessibilityLabel = @"Iniciar ou pausar";
-    self.resetBtn.accessibilityLabel = @"Reiniciar";
-    self.tintBtn.accessibilityLabel = @"Cor; segure para mudar fonte";
+    self.playBtn.accessibilityLabel = P14T(@"Iniciar ou pausar");
+    self.resetBtn.accessibilityLabel = P14T(@"Reiniciar");
+    self.tintBtn.accessibilityLabel = P14T(@"Cor; segure para mudar fonte");
     self.link.paused=YES;
     [self applyTint];
     [self redraw];
@@ -988,7 +1096,7 @@ forControlEvents:UIControlEventTouchUpInside];
     UIViewController *host = self.window.rootViewController;
     if (!host || host.presentedViewController) return;
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Floating Clock" message:nil preferredStyle:UIAlertControllerStyleAlert];
-    NSArray *titles = @[@"Trocar fonte", @"Cor dos dígitos", @"Cor do fundo", @"Opacidade do fundo", self.showMilliseconds ? @"Mostrar décimos" : @"Mostrar milissegundos"];
+    NSArray *titles = @[P14T(@"Trocar fonte"), P14T(@"Cor dos dígitos"), P14T(@"Cor do fundo"), P14T(@"Opacidade do fundo"), self.showMilliseconds ? P14T(@"Mostrar décimos") : P14T(@"Mostrar milissegundos")];
     for (NSUInteger i = 0; i < titles.count; i++) {
         [menu addAction:[UIAlertAction actionWithTitle:titles[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             if (i==0) self.fontIndex = (self.fontIndex+1)%5;
@@ -1005,7 +1113,7 @@ forControlEvents:UIControlEventTouchUpInside];
             [self applyStyle]; [self redraw];
         }]];
     }
-    [menu addAction:[UIAlertAction actionWithTitle:@"Fechar" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:P14T(@"Fechar") style:UIAlertActionStyleCancel handler:nil]];
     [host presentViewController:menu animated:YES completion:nil];
 }
 - (CFTimeInterval)total {
@@ -1275,7 +1383,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
         [self addSubview:_modeButton];
 
         NSMutableArray *buttons = [NSMutableArray array];
-        NSArray *titles = @[@"INICIAR"];
+        NSArray *titles = @[P14T(@"INICIAR")];
         SEL actions[] = {@selector(onTap:)};
         for (int i=0;i<1;i++) {
             UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -1367,7 +1475,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
 }
 
 - (void)refreshStateColors {
-    [self.controls.firstObject setTitle:self.state==P14DSDigitalStateRunning ? @"PAUSAR" : (self.state==P14DSDigitalStatePaused ? @"VOLTAR" : @"INICIAR") forState:UIControlStateNormal];
+    [self.controls.firstObject setTitle:self.state==P14DSDigitalStateRunning ? P14T(@"PAUSAR") : (self.state==P14DSDigitalStatePaused ? P14T(@"VOLTAR") : P14T(@"INICIAR")) forState:UIControlStateNormal];
     switch (self.state) {
         case P14DSDigitalStateRunning:   // borda branca, texto cheio
             self.layer.borderColor = UIColor.whiteColor.CGColor;
@@ -1697,7 +1805,7 @@ __attribute__((objc_runtime_name("VT14V1_P14FPSView")))
     _label.text = @"UI · —";
     _detail = P14Label(self,CGRectMake(6,22,194,32),[UIFont monospacedDigitSystemFontOfSize:9 weight:UIFontWeightRegular],NSTextAlignmentLeft);
     _detail.numberOfLines = 2; _detail.hidden = YES;
-    self.accessibilityLabel = @"Desempenho. Toque para ver a origem e o tempo por quadro.";
+    self.accessibilityLabel = P14T(@"Desempenho. Toque para ver a origem e o tempo por quadro.");
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDetails)]];
     [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onDrag:)]];
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(onFrame:)];
@@ -1786,10 +1894,10 @@ __attribute__((objc_runtime_name("VT14V1_P14FPSView")))
     self.callbacks = 0; self.baseline = t;
     NSString *unit = metal ? @"FPS" : @"UI Hz";
     self.label.text = rate>0 ? [NSString stringWithFormat:@"%.0f %@",rate,unit] : [@"— " stringByAppendingString:unit];
-    NSString *source = metal ? @"Metal · apresentados" : @"DisplayLink · estimativa UI";
+    NSString *source = metal ? P14T(@"Metal · apresentados") : P14T(@"DisplayLink · estimativa UI");
     NSString *ms = rate>0 ? [NSString stringWithFormat:@"%.2f ms",1000/rate] : @"Amostrando";
     BOOL high = [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CADisableMinimumFrameDurationOnPhone"] boolValue];
-    self.detail.text = [NSString stringWithFormat:@"%@ · %@\nTela até %ld Hz · plist ProMotion %@",source,ms,(long)self.window.screen.maximumFramesPerSecond,high?@"sim":@"não"];
+    self.detail.text = [NSString stringWithFormat:@"%@ · %@\n%@",source,ms,[NSString stringWithFormat:P14T(@"Tela até %ld Hz · plist ProMotion %@"),(long)self.window.screen.maximumFramesPerSecond,P14T(high?@"sim":@"não")]];
 }
 - (void)invalidate {
     [self.link invalidate]; self.link = nil;
@@ -1978,7 +2086,7 @@ static const CGFloat kP14PipPad = 12.0;
     self.modeButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.modeButton.frame = CGRectMake(cs.width + kP14PipPad - 26, 0, 26, 26);
     self.modeButton.backgroundColor = P14RGB(0xF04FAD);
-    self.modeButton.accessibilityLabel = @"Trocar formato do cronômetro";
+    self.modeButton.accessibilityLabel = P14T(@"Trocar formato do cronômetro");
     self.modeButton.layer.cornerRadius = 13;
     self.modeButton.tintColor = UIColor.whiteColor;
     if (@available(iOS 13.0, *)) {
@@ -2337,11 +2445,11 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     self.photoView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.container addSubview:self.photoView];
 
-    self.hourPill = [[P14VTimerPill alloc] initWithCaption:@"h"];
+    self.hourPill = [[P14VTimerPill alloc] initWithCaption:P14T(@"h")];
     self.hourPill.layer.cornerRadius=7;
     [self.container addSubview:self.hourPill];
-    self.minutePill = [[P14VTimerPill alloc] initWithCaption:@"min"];
-    self.secondPill = [[P14VTimerPill alloc] initWithCaption:@"seg"];
+    self.minutePill = [[P14VTimerPill alloc] initWithCaption:P14T(@"min")];
+    self.secondPill = [[P14VTimerPill alloc] initWithCaption:P14T(@"seg")];
     [self.container addSubview:self.minutePill];
     [self.container addSubview:self.secondPill];
 
@@ -2351,11 +2459,11 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     self.msLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightSemibold];
     [self.container addSubview:self.msLabel];
 
-    self.startPauseButton = [self makePillButtonWithTitle:@"Iniciar"];
+    self.startPauseButton = [self makePillButtonWithTitle:P14T(@"Iniciar")];
     [self.startPauseButton addTarget:self action:@selector(tapStartPause) forControlEvents:UIControlEventTouchUpInside];
     [self.container addSubview:self.startPauseButton];
 
-    self.resetButton = [self makePillButtonWithTitle:@"Reiniciar"];
+    self.resetButton = [self makePillButtonWithTitle:P14T(@"Reiniciar")];
     [self.resetButton addTarget:self action:@selector(tapReset) forControlEvents:UIControlEventTouchUpInside];
     [self.container addSubview:self.resetButton];
 
@@ -2486,7 +2594,7 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
 }
 
 - (void)refreshButtons {
-    [self.startPauseButton setTitle:(self.running ? @"Pausar" : @"Iniciar") forState:UIControlStateNormal];
+    [self.startPauseButton setTitle:(self.running ? P14T(@"Pausar") : P14T(@"Iniciar")) forState:UIControlStateNormal];
 }
 
 #pragma mark Aparência (cores, fonte e foto)
@@ -2567,26 +2675,26 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
 
     CGFloat y = 48;
 
-    y = [self addSectionTitle:@"Fundo" toPanel:panel atY:y];
+    y = [self addSectionTitle:P14T(@"Fundo") toPanel:panel atY:y];
     y = [self addSwatchRowToPanel:panel atY:y isBackground:YES];
 
     y += 8;
-    y = [self addSectionTitle:@"Cor da fonte" toPanel:panel atY:y];
+    y = [self addSectionTitle:P14T(@"Cor da fonte") toPanel:panel atY:y];
     y = [self addSwatchRowToPanel:panel atY:y isBackground:NO];
 
     y += 8;
-    y = [self addSectionTitle:@"Fonte" toPanel:panel atY:y];
+    y = [self addSectionTitle:P14T(@"Fonte") toPanel:panel atY:y];
     y = [self addFontGridToPanel:panel atY:y];
 
     y += 8;
-    UIButton *photoBtn = [self makePillButtonWithTitle:@"Escolher foto de fundo"];
+    UIButton *photoBtn = [self makePillButtonWithTitle:P14T(@"Escolher foto de fundo")];
     photoBtn.backgroundColor = [UIColor colorWithRed:0.20 green:0.50 blue:0.95 alpha:1.0];
     photoBtn.frame = CGRectMake(14, y, width - 28, 34);
     [photoBtn addTarget:self action:@selector(pickPhoto) forControlEvents:UIControlEventTouchUpInside];
     [panel addSubview:photoBtn];
     y += 42;
 
-    UIButton *clearBtn = [self makePillButtonWithTitle:@"Remover foto"];
+    UIButton *clearBtn = [self makePillButtonWithTitle:P14T(@"Remover foto")];
     clearBtn.frame = CGRectMake(14, y, width - 28, 30);
     [clearBtn addTarget:self action:@selector(clearPhoto) forControlEvents:UIControlEventTouchUpInside];
     [panel addSubview:clearBtn];
@@ -2819,7 +2927,7 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatingStopwatch")))
     [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
     UILongPressGestureRecognizer *style=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(style:)];
     style.minimumPressDuration=0.45; [self addGestureRecognizer:style];
-    self.accessibilityLabel=@"Floating Stopwatch. Um toque inicia ou pausa, dois zeram, segure para trocar a fonte.";
+    self.accessibilityLabel=P14T(@"Floating Stopwatch. Um toque inicia ou pausa, dois zeram, segure para trocar a fonte.");
     [self applyFont]; [self render:nil]; return self;
 }
 - (CFTimeInterval)elapsed { return self.accumulated+(self.running?CACurrentMediaTime()-self.startTime:0); }
@@ -3115,7 +3223,7 @@ static void P14AutoBoostStart(void) {
     [button setImage:[UIImage systemImageNamed:@"bolt.fill"] forState:UIControlStateNormal];
     button.tintColor=P14RGB(0xC399FF);
     [button setTitle:@"BOOST" forState:UIControlStateNormal];
-    button.accessibilityLabel=@"AutoBoost, três toques";
+    button.accessibilityLabel=P14T(@"AutoBoost, três toques");
     [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     // Target mantido pela associação para continuar vivo enquanto o botão existir.
     id target = [P14AutoBoostAction new];
@@ -3313,7 +3421,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
     self.requestTokens=[@[@0,@0,@0,@0] mutableCopy];
     NSMutableArray *buttons=[NSMutableArray array];
     NSArray *icons=@[@"arrow.up",@"arrow.down",@"arrow.left",@"arrow.right"];
-    NSArray *labels=@[@"Arrastar para cima",@"Arrastar para baixo",@"Arrastar para a esquerda",@"Arrastar para a direita"];
+    NSArray *labels=@[P14T(@"Arrastar para cima"),P14T(@"Arrastar para baixo"),P14T(@"Arrastar para a esquerda"),P14T(@"Arrastar para a direita")];
     for(NSInteger i=0;i<4;i++) {
         UIButton *b=[self makeButton:icons[i] label:labels[i]];
         b.tag=i;
@@ -3323,8 +3431,8 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
         [self addSubview:b]; [buttons addObject:b];
     }
     self.arrows=buttons.copy;
-    self.moveButton=[self makeButton:@"arrow.up.and.down.and.arrow.left.and.right" label:@"Mover DPad"];
-    self.resizeButton=[self makeButton:@"arrow.up.left.and.arrow.down.right" label:@"Redimensionar DPad"];
+    self.moveButton=[self makeButton:@"arrow.up.and.down.and.arrow.left.and.right" label:P14T(@"Mover DPad")];
+    self.resizeButton=[self makeButton:@"arrow.up.left.and.arrow.down.right" label:P14T(@"Redimensionar DPad")];
     [self addSubview:self.moveButton]; [self addSubview:self.resizeButton];
     [self.moveButton addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(move:)]];
     [self.resizeButton addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resize:)]];
@@ -3377,7 +3485,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DPadOverlay")))
         if(token!=self.requestTokens[i].unsignedIntegerValue || ![self.pressedDirections containsIndex:i] || !self.window) return;
         if (![self.dragSessions[i] begin:(P14DPadDirection)i overlay:self.window]) {
             button.backgroundColor=[UIColor colorWithRed:0.45 green:0.14 blue:0.16 alpha:0.92];
-            button.accessibilityValue=@"Envio indisponível";
+            button.accessibilityValue=P14T(@"Envio indisponível");
             NSLog(@"[P14Menu DPad] direction %lu unavailable",(unsigned long)i);
         } else button.accessibilityValue=nil;
     });
@@ -3594,6 +3702,12 @@ __attribute__((objc_runtime_name("VT14V1_P14Menu")))
 @property (nonatomic, strong) UIVisualEffectView *panel;
 @property (nonatomic, strong) UIScrollView *panelScroll;
 @property (nonatomic, strong) UILabel *toast;
+@property (nonatomic, strong) UIView *languageOverlay;
+@property (nonatomic, strong) UIScrollView *languageCard;
+@property (nonatomic, strong) UILabel *languageTitle;
+@property (nonatomic, strong) UIButton *languageButton;
+- (void)showLanguagePicker;
+- (void)chooseLanguage:(UIButton *)sender;
 @property (nonatomic, strong) P14Window *window;
 
 @property (nonatomic, assign) BOOL panelVisible;
@@ -3642,7 +3756,9 @@ static P14Menu *gMenu;
         if (module.file.length) { [menu startPreloadedScan]; break; }
     }
 
-    [menu showToast:[NSString stringWithFormat:@"P14Menu v%@ · %@", P14BuildVersion, [P14Commit substringToIndex:8]] duration:3.0];
+    if (![P14LanguageCodes() containsObject:[NSUserDefaults.standardUserDefaults stringForKey:P14LanguageKey] ?: @""]) {
+        [menu showLanguagePicker];
+    }
 }
 
 - (void)viewDidLoad {
@@ -3857,27 +3973,22 @@ static P14Menu *gMenu;
     self.panel.clipsToBounds = YES;
     UIView *body = self.panel.contentView;
     body.backgroundColor = [UIColor colorWithWhite:0.055 alpha:0.95];
-    UIImageView *brand = [[UIImageView alloc] initWithImage:self.icon.image];
-    brand.frame = CGRectMake(16, 15, 46, 46);
-    brand.layer.cornerRadius = 10;
-    brand.clipsToBounds = YES;
-    [body addSubview:brand];
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(74, 13, 192, 27)];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(18, 13, w-72, 27)];
     title.text = @"P14Menu v1.0";
-    title.textColor = UIColor.whiteColor;
-    title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    title.textColor=UIColor.whiteColor;
+    title.font=[UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     [body addSubview:title];
-    UIButton *identity = [UIButton buttonWithType:UIButtonTypeSystem];
-    identity.frame = CGRectMake(74, 38, 186, 28);
-    identity.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    identity.titleLabel.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium];
-    [identity setTitle:[NSString stringWithFormat:@"Build %@  ⓘ", [P14Commit substringToIndex:8]] forState:UIControlStateNormal];
-    [identity setTitleColor:P14Accent() forState:UIControlStateNormal];
-    [identity addTarget:self action:@selector(showBuildIdentity) forControlEvents:UIControlEventTouchUpInside];
-    [body addSubview:identity];
+    self.languageButton=[UIButton buttonWithType:UIButtonTypeSystem];
+    self.languageButton.frame=CGRectMake(18,41,w-72,25);
+    self.languageButton.contentHorizontalAlignment=UIControlContentHorizontalAlignmentLeft;
+    self.languageButton.titleLabel.font=[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    [self.languageButton setTitle:[NSString stringWithFormat:@"%@ · %@",P14T(@"Idioma"),P14LanguageNames()[[P14LanguageCodes() indexOfObject:P14Language()]]] forState:UIControlStateNormal];
+    [self.languageButton setTitleColor:P14Accent() forState:UIControlStateNormal];
+    [self.languageButton addTarget:self action:@selector(showLanguagePicker) forControlEvents:UIControlEventTouchUpInside];
+    [body addSubview:self.languageButton];
     UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
     close.frame = CGRectMake(w - 51, 13, 44, 44);
-    close.accessibilityLabel = @"Fechar menu";
+    close.accessibilityLabel = P14T(@"Fechar menu");
     close.tintColor = UIColor.whiteColor;
     [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
     [close addTarget:self action:@selector(tapIcon) forControlEvents:UIControlEventTouchUpInside];
@@ -3891,7 +4002,7 @@ static P14Menu *gMenu;
     CGFloat y = 0;
     for (NSArray *group in groups) {
         UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(18, y, w - 36, 24)];
-        heading.text = group == groups.firstObject ? @"CRONÔMETROS" : @"FERRAMENTAS";
+        heading.text = P14T(group == groups.firstObject ? @"CRONÔMETROS" : @"FERRAMENTAS");
         heading.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
         heading.textColor = [UIColor colorWithWhite:0.65 alpha:1];
         [self.panelScroll addSubview:heading];
@@ -3940,14 +4051,62 @@ static P14Menu *gMenu;
     [self refreshButtons];
 }
 
-- (void)showBuildIdentity {
-    NSString *details = [NSString stringWithFormat:@"Commit %@\nUUID %@\n%@", P14Commit, P14LoadedIdentity(), P14LoadedImages()];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"P14Menu v1.0" message:details preferredStyle:UIAlertControllerStyleAlert];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Copiar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        UIPasteboard.generalPasteboard.string = details;
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Fechar" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:sheet animated:YES completion:nil];
+- (void)showLanguagePicker {
+    if(self.languageOverlay) return;
+    UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor=[UIColor colorWithWhite:0 alpha:0.64];
+    overlay.accessibilityViewIsModal=YES;
+    self.languageOverlay=overlay;
+    UIScrollView *card=[[UIScrollView alloc] initWithFrame:CGRectMake(0,0,280,360)];
+    card.backgroundColor=[UIColor colorWithWhite:0.075 alpha:1];
+    card.layer.cornerRadius=20; card.clipsToBounds=YES;
+    self.languageCard=card;
+    UILabel *title=[[UILabel alloc] initWithFrame:CGRectMake(14,8,252,52)];
+    title.text=P14T(@"Escolha seu idioma");
+    title.textColor=UIColor.whiteColor; title.textAlignment=NSTextAlignmentCenter;
+    title.font=[UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    title.numberOfLines=2;
+    self.languageTitle=title; [card addSubview:title];
+    NSArray *names=P14LanguageNames();
+    for(NSUInteger i=0;i<names.count;i++) {
+        UIButton *button=[UIButton buttonWithType:UIButtonTypeSystem];
+        button.tag=(NSInteger)i;
+        button.frame=CGRectMake(12,64+i*46,256,40);
+        button.layer.cornerRadius=9;
+        button.backgroundColor=[UIColor colorWithWhite:0.15 alpha:1];
+        button.titleLabel.font=[UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        [button setTitle:names[i] forState:UIControlStateNormal];
+        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(chooseLanguage:) forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:button];
+    }
+    CGFloat total=348;
+    if([P14LanguageCodes() containsObject:[NSUserDefaults.standardUserDefaults stringForKey:P14LanguageKey] ?: @""]) {
+        UIButton *close=[UIButton buttonWithType:UIButtonTypeSystem];
+        close.frame=CGRectMake(12,348,256,38);
+        [close setTitle:P14T(@"Fechar") forState:UIControlStateNormal];
+        [close setTitleColor:P14Accent() forState:UIControlStateNormal];
+        [close addTarget:self action:@selector(closeLanguagePicker) forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:close]; total=394;
+    }
+    card.contentSize=CGSizeMake(280,total);
+    [overlay addSubview:card]; [self.view addSubview:overlay];
+    [self.view setNeedsLayout]; [self.view layoutIfNeeded];
+}
+- (void)closeLanguagePicker {
+    [self.languageOverlay removeFromSuperview]; self.languageOverlay=nil; self.languageCard=nil; self.languageTitle=nil;
+}
+- (void)chooseLanguage:(UIButton *)sender {
+    if(sender.tag<0 || sender.tag>=P14LanguageCodes().count) return;
+    NSString *old=P14Language();
+    [NSUserDefaults.standardUserDefaults setObject:P14LanguageCodes()[sender.tag] forKey:P14LanguageKey];
+    [self closeLanguagePicker];
+    // Translate only our own views. Never rewrite the host game's UI.
+    P14RelocalizeView(self.view,old);
+    for(UIWindow *window in P14EmbeddedWindows().allObjects) if(window!=self.window) P14RelocalizeView(window.rootViewController.view,old);
+    [self.languageButton setTitle:[NSString stringWithFormat:@"%@ · %@",P14T(@"Idioma"),P14LanguageNames()[sender.tag]] forState:UIControlStateNormal];
+    [self refreshButtons];
 }
 - (void)openDiscord {
     NSURL *url=[NSURL URLWithString:@"https://discord.gg/8rrymDSh3s"];
@@ -4005,6 +4164,13 @@ static P14Menu *gMenu;
                         CGRectGetMidY(self.view.bounds));
     }
 
+    if(self.languageOverlay) {
+        self.languageOverlay.frame=self.view.bounds;
+        CGRect safe=UIEdgeInsetsInsetRect(self.languageOverlay.bounds,self.view.safeAreaInsets);
+        CGFloat height=MAX(120,MIN(self.languageCard.contentSize.height,safe.size.height-16));
+        self.languageCard.frame=CGRectMake(CGRectGetMidX(safe)-140,CGRectGetMidY(safe)-height/2,280,height);
+        [self.view bringSubviewToFront:self.languageOverlay];
+    }
     [self clampIcon];
 }
 
@@ -4102,7 +4268,7 @@ static P14Menu *gMenu;
                                              options:@{}
                                    completionHandler:nil];
         } else {
-            [self showToast:@"Link inválido." duration:2.5];
+            [self showToast:P14T(@"Link inválido.") duration:2.5];
         }
 
         return;
@@ -4123,7 +4289,7 @@ static P14Menu *gMenu;
 
 - (void)refreshButtons {
     for (P14Module *module in self.modules) {
-        NSString *state = module.linkURL.length ? @"Abrir ↗" : (module.active ? @"●  Ativo" : @"Ativar");
+        NSString *state = P14T(module.linkURL.length ? @"Abrir ↗" : (module.active ? @"●  Ativo" : @"Ativar"));
         [module.button setTitle:state forState:UIControlStateNormal];
         [module.button setTitleColor:module.active ? P14Accent() : UIColor.lightGrayColor forState:UIControlStateNormal];
         module.button.accessibilityValue = state;
@@ -4166,11 +4332,11 @@ static P14Menu *gMenu;
     if (module.startBlock) {
         module.startBlock();
         if ([module.title isEqualToString:@"VTimer"] && !gVTimerCard.superview) {
-            [self showToast:@"VTimer precisa de uma janela ativa." duration:2];
+            [self showToast:P14T(@"VTimer precisa de uma janela ativa.") duration:2];
             return;
         }
         if ([module.title isEqualToString:@"DPad"] && !gDPadOverlay.superview) {
-            [self showToast:@"DPad precisa de uma janela ativa." duration:2]; return;
+            [self showToast:P14T(@"DPad precisa de uma janela ativa.") duration:2]; return;
         }
         if ((module.exclusive || [module.title isEqualToString:@"DPad"] || [module.title isEqualToString:@"AutoBoost"]) && self.panelVisible) [self tapIcon];
         module.loaded = YES;
@@ -4258,7 +4424,7 @@ static P14Menu *gMenu;
     }
 
     if (module.file.length == 0) {
-        [self showToast:@"Arquivo do módulo inválido." duration:3.0];
+        [self showToast:P14T(@"Arquivo do módulo inválido.") duration:3.0];
         return NO;
     }
 

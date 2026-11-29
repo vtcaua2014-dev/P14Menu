@@ -19,6 +19,19 @@ static void Press(UIButton *button) {
     [button sendActionsForControlEvents:UIControlEventTouchUpInside];
 }
 static void Run(UIViewController *menu) {
+    UIView *languageOverlay=[menu valueForKey:@"languageOverlay"];
+    Require(languageOverlay!=nil,@"First-run language picker missing");
+    UIScrollView *card=[menu valueForKey:@"languageCard"];
+    NSMutableArray *choices=[NSMutableArray array];
+    for(UIView *v in card.subviews) if([v isKindOfClass:UIButton.class]) [choices addObject:v];
+    Require(choices.count==6,@"Expected six language choices");
+    Press(choices[2]);
+    Require([[NSUserDefaults.standardUserDefaults stringForKey:@"VT14.Menu.Language"] isEqual:@"en"],@"Language not persisted");
+    Require([menu valueForKey:@"languageOverlay"]==nil,@"Picker not dismissed");
+    ((void(*)(id,SEL))objc_msgSend)(menu,NSSelectorFromString(@"showLanguagePicker"));
+    card=[menu valueForKey:@"languageCard"];
+    for(UIView *v in card.subviews) if([v isKindOfClass:UIButton.class] && [[(UIButton *)v titleForState:UIControlStateNormal] isEqual:@"Português"]) { Press((UIButton *)v); break; }
+    Require([[NSUserDefaults.standardUserDefaults stringForKey:@"VT14.Menu.Language"] isEqual:@"pt"],@"Language switch failed");
     NSArray *modules = [menu valueForKey:@"modules"];
     Require(modules.count >= 8,@"Menu did not build");
     UIButton *(^button)(NSString *) = ^UIButton *(NSString *name) {
@@ -110,6 +123,7 @@ static void Run(UIViewController *menu) {
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];
     NSString *path = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/P14Menu.dylib"];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"VT14.Menu.Language"];
     Require(dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL)!=NULL,@"Cannot load simulator dylib");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(),^{
         NSString *result = @"PASS";
