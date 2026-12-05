@@ -3707,6 +3707,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 @property(nonatomic,strong) UITextField *soundField;
 @property(nonatomic,strong) WKWebView *soundPlayer;
 @property(nonatomic,strong) UIView *soundCard;
+@property(nonatomic,strong) CAGradientLayer *textGradient;
 + (instancetype)shared;
 - (void)open;
 - (void)close;
@@ -3868,7 +3869,20 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     if([d boolForKey:@"VT14.Game.Mark.2"]) attrs[NSStrikethroughStyleAttributeName]=@(NSUnderlineStyleSingle);
     if([d boolForKey:@"VT14.Game.Mark.3"]) attrs[NSUnderlineStyleAttributeName]=@(NSUnderlineStyleSingle);
     self.gameText.attributedText=[[NSAttributedString alloc] initWithString:[d stringForKey:@"VT14.Game.Text"]?:@"" attributes:attrs];
-    self.gameText.textColor=UIColor.whiteColor;
+    [self.textGradient removeFromSuperlayer]; self.textGradient=nil;
+    if([d integerForKey:@"VT14.Game.ColorMode"]==1 && self.textWindow) {
+        UILabel *mask=[[UILabel alloc] initWithFrame:self.gameText.bounds];
+        mask.backgroundColor=UIColor.clearColor; mask.textAlignment=self.gameText.textAlignment;
+        mask.numberOfLines=self.gameText.numberOfLines; mask.attributedText=self.gameText.attributedText;
+        self.textGradient=[CAGradientLayer layer];
+        self.textGradient.frame=self.gameText.frame;
+        self.textGradient.colors=@[(id)[UIColor colorWithRed:0.25 green:0.85 blue:1 alpha:1].CGColor,
+                                   (id)[UIColor colorWithRed:0.78 green:0.35 blue:1 alpha:1].CGColor];
+        self.textGradient.startPoint=CGPointMake(0,0.5); self.textGradient.endPoint=CGPointMake(1,0.5);
+        self.textGradient.mask=mask.layer;
+        [self.textWindow.rootViewController.view.layer addSublayer:self.textGradient];
+        self.gameText.textColor=UIColor.clearColor;
+    } else { self.gameText.textColor=UIColor.whiteColor; }
 }
 - (void)showText {
     if(!self.textWindow) {
