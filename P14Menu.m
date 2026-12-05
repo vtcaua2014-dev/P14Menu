@@ -9,6 +9,7 @@
 #import <Photos/Photos.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <WebKit/WebKit.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -3692,6 +3693,220 @@ static BOOL P14WindowFromFile(UIWindow *window, NSString *file) {
     return NO;
 }
 
+
+#pragma mark - Game Studio (configuração visual independente)
+
+__attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
+@interface P14GameStudio : NSObject <UITextFieldDelegate>
+@property(nonatomic,strong) P14Window *window;
+@property(nonatomic,strong) UIScrollView *scroll;
+@property(nonatomic,strong) UILabel *preview;
+@property(nonatomic,strong) UIWindow *textWindow;
+@property(nonatomic,strong) UILabel *gameText;
+@property(nonatomic,strong) UITextField *messageField;
+@property(nonatomic,strong) UITextField *soundField;
+@property(nonatomic,strong) WKWebView *soundPlayer;
+@property(nonatomic,strong) UIView *soundCard;
+@property(nonatomic,strong) CAGradientLayer *textGradient;
++ (instancetype)shared;
+- (void)open;
+- (void)close;
+@end
+
+@implementation P14GameStudio
++ (instancetype)shared { static P14GameStudio *s; static dispatch_once_t once; dispatch_once(&once,^{s=[P14GameStudio new];}); return s; }
+
+- (UILabel *)label:(NSString *)text y:(CGFloat)y parent:(UIView *)parent {
+    UILabel *l=[[UILabel alloc] initWithFrame:CGRectMake(16,y,250,23)];
+    l.text=text; l.textColor=UIColor.whiteColor; l.font=[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    [parent addSubview:l]; return l;
+}
+- (UISegmentedControl *)segments:(NSArray *)items y:(CGFloat)y parent:(UIView *)parent action:(SEL)action {
+    UISegmentedControl *s=[[UISegmentedControl alloc] initWithItems:items];
+    s.frame=CGRectMake(16,y,258,32); s.selectedSegmentIndex=0; s.tintColor=P14Accent();
+    [s addTarget:self action:action forControlEvents:UIControlEventValueChanged]; [parent addSubview:s]; return s;
+}
+- (UISlider *)slider:(CGFloat)min max:(CGFloat)max value:(CGFloat)value y:(CGFloat)y parent:(UIView *)parent action:(SEL)action {
+    UISlider *s=[[UISlider alloc] initWithFrame:CGRectMake(16,y,258,30)];
+    s.minimumValue=min; s.maximumValue=max; s.value=value; s.tintColor=P14Accent();
+    [s addTarget:self action:action forControlEvents:UIControlEventValueChanged]; [parent addSubview:s]; return s;
+}
+- (void)open {
+    if(self.window) { self.window.hidden=NO; return; }
+    UIWindowScene *scene=P14ForegroundWindowScene();
+    CGRect bounds=UIScreen.mainScreen.bounds;
+    self.window=scene?[[P14Window alloc] initWithWindowScene:scene]:[[P14Window alloc] initWithFrame:bounds];
+    self.window.frame=bounds; self.window.windowLevel=UIWindowLevelAlert+20;
+    self.window.backgroundColor=UIColor.clearColor;
+    UIViewController *vc=[UIViewController new]; vc.view.backgroundColor=[UIColor colorWithWhite:0 alpha:0.52];
+    self.window.rootViewController=vc; self.window.hidden=NO; [P14EmbeddedWindows() addObject:self.window];
+
+    CGFloat w=290, h=MIN(650,bounds.size.height-36);
+    UIView *card=[[UIView alloc] initWithFrame:CGRectMake((bounds.size.width-w)/2,(bounds.size.height-h)/2,w,h)];
+    card.backgroundColor=[UIColor colorWithWhite:0.055 alpha:0.98]; card.layer.cornerRadius=20; card.clipsToBounds=YES;
+    [vc.view addSubview:card];
+    UILabel *title=[[UILabel alloc] initWithFrame:CGRectMake(16,10,205,32)];
+    title.text=@"Game Studio"; title.textColor=UIColor.whiteColor; title.font=[UIFont systemFontOfSize:21 weight:UIFontWeightBold]; [card addSubview:title];
+    UIButton *done=[UIButton buttonWithType:UIButtonTypeSystem]; done.frame=CGRectMake(w-58,8,48,34);
+    [done setTitle:@"OK" forState:UIControlStateNormal]; [done setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [done addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:done];
+
+    self.scroll=[[UIScrollView alloc] initWithFrame:CGRectMake(0,48,w,h-58)];
+    [card addSubview:self.scroll];
+    UIView *content=[[UIView alloc] initWithFrame:CGRectMake(0,0,w,1190)];
+    [self.scroll addSubview:content]; self.scroll.contentSize=content.bounds.size;
+    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+    CGFloat y=8;
+
+    [self label:@"Qualidade gráfica" y:y parent:content]; y+=26;
+    UISegmentedControl *quality=[self segments:@[@"LOW",@"HIGH"] y:y parent:content action:@selector(qualityChanged:)];
+    quality.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Quality"]; y+=42;
+    [self label:@"LOW: perfil econômico · HIGH: perfil máximo" y:y parent:content].font=[UIFont systemFontOfSize:10]; y+=28;
+
+    [self label:@"Saturação" y:y parent:content]; y+=24;
+    UISlider *sat=[self slider:0 max:300 value:[d objectForKey:@"VT14.Game.Saturation"]?[d floatForKey:@"VT14.Game.Saturation"]:100 y:y parent:content action:@selector(saturationChanged:)];
+    sat.tag=101; y+=34;
+
+    [self label:@"Performance máxima (limite solicitado: 120 Hz)" y:y parent:content]; y+=24;
+    UISwitch *fps=[UISwitch new]; fps.frame=CGRectMake(220,y,50,30); fps.on=[d boolForKey:@"VT14.Game.MaxFPS"];
+    [fps addTarget:self action:@selector(maxFPSChanged:) forControlEvents:UIControlEventValueChanged]; [content addSubview:fps]; y+=42;
+
+    [self label:@"Resolução esticada" y:y parent:content]; y+=26;
+    UISegmentedControl *res=[self segments:@[@"Off",@"4:3",@"150×1080",@"100×180",@"60×1080"] y:y parent:content action:@selector(resolutionChanged:)];
+    res.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Resolution"]; y+=42;
+    [self label:@"Intensidade do esticamento" y:y parent:content]; y+=24;
+    [self slider:0 max:100 value:[d floatForKey:@"VT14.Game.Stretch"] y:y parent:content action:@selector(stretchChanged:)]; y+=42;
+
+    [self label:@"Texto na tela (máximo 200 caracteres)" y:y parent:content]; y+=26;
+    self.messageField=[[UITextField alloc] initWithFrame:CGRectMake(16,y,258,38)];
+    self.messageField.borderStyle=UITextBorderStyleRoundedRect; self.messageField.backgroundColor=UIColor.whiteColor;
+    self.messageField.textColor=UIColor.blackColor; self.messageField.placeholder=@"Digite seu texto";
+    self.messageField.text=[d stringForKey:@"VT14.Game.Text"]?:@""; self.messageField.delegate=self;
+    [self.messageField addTarget:self action:@selector(textChanged:) forControlEvents:UIControlEventEditingChanged]; [content addSubview:self.messageField]; y+=46;
+
+    [self label:@"Fonte" y:y parent:content]; y+=25;
+    UISegmentedControl *font=[self segments:@[@"Bold",@"Classic",@"Comic",@"Freehand"] y:y parent:content action:@selector(fontChanged:)];
+    font.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Font"]; y+=38;
+    UISegmentedControl *font2=[self segments:@[@"Moderna",@"Rústica",@"Serif",@"Typewriter"] y:y parent:content action:@selector(fontChanged:)];
+    font2.tag=2; font2.selectedSegmentIndex=MAX(0,(NSInteger)[d integerForKey:@"VT14.Game.Font"]-4); y+=42;
+    [self label:@"Estilo" y:y parent:content]; y+=25;
+    UISegmentedControl *style=[self segments:@[@"Regular",@"Bold",@"Bold Italic"] y:y parent:content action:@selector(styleChanged:)];
+    style.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Style"]; y+=42;
+    [self label:@"Tamanho" y:y parent:content]; y+=25;
+    UISegmentedControl *size=[self segments:@[@"16",@"20",@"32",@"48"] y:y parent:content action:@selector(sizeChanged:)];
+    size.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Size"]; y+=42;
+    [self label:@"Marcação" y:y parent:content]; y+=25;
+    NSArray *marks=@[@"Negrito",@"Itálico",@"Tachado",@"Sublinhado"];
+    for(NSInteger i=0;i<4;i++) {
+        UISwitch *sw=[UISwitch new]; sw.frame=CGRectMake(218,y,52,30); sw.tag=i;
+        sw.on=[d boolForKey:[NSString stringWithFormat:@"VT14.Game.Mark.%ld",(long)i]];
+        [sw addTarget:self action:@selector(markChanged:) forControlEvents:UIControlEventValueChanged];
+        [content addSubview:sw]; UILabel *ml=[self label:marks[i] y:y+3 parent:content]; ml.font=[UIFont systemFontOfSize:13]; y+=35;
+    }
+    [self label:@"Cor do texto" y:y parent:content]; y+=25;
+    UISegmentedControl *color=[self segments:@[@"Sólido",@"Gradiente"] y:y parent:content action:@selector(colorModeChanged:)];
+    color.selectedSegmentIndex=[d integerForKey:@"VT14.Game.ColorMode"]; y+=44;
+    UIButton *show=[UIButton buttonWithType:UIButtonTypeSystem]; show.frame=CGRectMake(16,y,258,36);
+    [show setTitle:@"Mostrar / atualizar texto no jogo" forState:UIControlStateNormal]; [show setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    show.backgroundColor=P14Accent(); show.layer.cornerRadius=9; [show addTarget:self action:@selector(showText) forControlEvents:UIControlEventTouchUpInside];
+    [content addSubview:show]; y+=48;
+
+    [self label:@"SoundCloud Player" y:y parent:content]; y+=27;
+    self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(16,y,258,38)];
+    self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor;
+    self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole a URL de uma faixa ou playlist";
+    self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [content addSubview:self.soundField]; y+=44;
+    UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(16,y,258,36);
+    [play setTitle:@"Carregar player SoundCloud" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSoundCloud) forControlEvents:UIControlEventTouchUpInside];
+    [content addSubview:play]; y+=44;
+    self.soundCard=[[UIView alloc] initWithFrame:CGRectMake(12,y,266,166)]; self.soundCard.backgroundColor=UIColor.whiteColor; self.soundCard.layer.cornerRadius=8;
+    [content addSubview:self.soundCard];
+    self.soundPlayer=[[WKWebView alloc] initWithFrame:self.soundCard.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [self.soundCard addSubview:self.soundPlayer]; y+=174;
+    content.frame=CGRectMake(0,0,w,y+12); self.scroll.contentSize=content.bounds.size;
+    [self applyTextStyle];
+}
+- (void)close {
+    [self.window resignKeyWindow]; self.window.hidden=YES; self.window.rootViewController=nil; self.window=nil;
+}
+- (void)qualityChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"]; }
+- (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; }
+- (void)maxFPSChanged:(UISwitch *)s {
+    [NSUserDefaults.standardUserDefaults setBool:s.on forKey:@"VT14.Game.MaxFPS"];
+    NSInteger hz=UIScreen.mainScreen.maximumFramesPerSecond;
+    NSString *msg=s.on?(hz>=120?@"Solicitação de 120 Hz salva. O jogo precisa aceitar ProMotion.":@"Este dispositivo/tela informa limite inferior a 120 Hz."):@"Limite máximo desativado.";
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Performance" message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self.window.rootViewController presentViewController:a animated:YES completion:nil];
+}
+- (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; }
+- (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; }
+- (void)textChanged:(UITextField *)f { if(f.text.length>200) f.text=[f.text substringToIndex:200]; [NSUserDefaults.standardUserDefaults setObject:f.text?:@"" forKey:@"VT14.Game.Text"]; }
+- (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
+    return f!=self.messageField || (f.text.length-r.length+s.length)<=200;
+}
+- (void)fontChanged:(UISegmentedControl *)s {
+    NSInteger v=s.tag==2?4+s.selectedSegmentIndex:s.selectedSegmentIndex;
+    [NSUserDefaults.standardUserDefaults setInteger:v forKey:@"VT14.Game.Font"]; [self applyTextStyle];
+}
+- (void)styleChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Style"]; [self applyTextStyle]; }
+- (void)sizeChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Size"]; [self applyTextStyle]; }
+- (void)markChanged:(UISwitch *)s { [NSUserDefaults.standardUserDefaults setBool:s.on forKey:[NSString stringWithFormat:@"VT14.Game.Mark.%ld",(long)s.tag]]; [self applyTextStyle]; }
+- (void)colorModeChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.ColorMode"]; [self applyTextStyle]; }
+- (void)applyTextStyle {
+    if(!self.gameText) return;
+    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+    NSArray *names=@[@"AvenirNext-Bold",@"AvenirNext-Regular",@"MarkerFelt-Wide",@"SnellRoundhand",@"AvenirNext-Medium",@"Papyrus",@"Georgia",@"Courier"];
+    NSArray *sizes=@[@16,@20,@32,@48]; CGFloat size=[sizes[MAX(0,MIN(3,[d integerForKey:@"VT14.Game.Size"]))] floatValue];
+    NSString *fontName=names[MAX(0,MIN(7,[d integerForKey:@"VT14.Game.Font"]))];
+    UIFont *font=[UIFont fontWithName:fontName size:size]?:[UIFont systemFontOfSize:size];
+    NSInteger style=[d integerForKey:@"VT14.Game.Style"];
+    if(style==1) font=[UIFont boldSystemFontOfSize:size];
+    if(style==2) font=[UIFont italicSystemFontOfSize:size];
+    NSMutableDictionary *attrs=[NSMutableDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+    if([d boolForKey:@"VT14.Game.Mark.1"] || style==2) attrs[NSObliquenessAttributeName]=@0.22;
+    if([d boolForKey:@"VT14.Game.Mark.2"]) attrs[NSStrikethroughStyleAttributeName]=@(NSUnderlineStyleSingle);
+    if([d boolForKey:@"VT14.Game.Mark.3"]) attrs[NSUnderlineStyleAttributeName]=@(NSUnderlineStyleSingle);
+    self.gameText.attributedText=[[NSAttributedString alloc] initWithString:[d stringForKey:@"VT14.Game.Text"]?:@"" attributes:attrs];
+    [self.textGradient removeFromSuperlayer]; self.textGradient=nil;
+    if([d integerForKey:@"VT14.Game.ColorMode"]==1 && self.textWindow) {
+        UILabel *mask=[[UILabel alloc] initWithFrame:self.gameText.bounds];
+        mask.backgroundColor=UIColor.clearColor; mask.textAlignment=self.gameText.textAlignment;
+        mask.numberOfLines=self.gameText.numberOfLines; mask.attributedText=self.gameText.attributedText;
+        self.textGradient=[CAGradientLayer layer];
+        self.textGradient.frame=self.gameText.frame;
+        self.textGradient.colors=@[(id)[UIColor colorWithRed:0.25 green:0.85 blue:1 alpha:1].CGColor,
+                                   (id)[UIColor colorWithRed:0.78 green:0.35 blue:1 alpha:1].CGColor];
+        self.textGradient.startPoint=CGPointMake(0,0.5); self.textGradient.endPoint=CGPointMake(1,0.5);
+        self.textGradient.mask=mask.layer;
+        [self.textWindow.rootViewController.view.layer addSublayer:self.textGradient];
+        self.gameText.textColor=UIColor.clearColor;
+    } else { self.gameText.textColor=UIColor.whiteColor; }
+}
+- (void)showText {
+    if(!self.textWindow) {
+        UIWindowScene *scene=P14ForegroundWindowScene(); CGRect b=UIScreen.mainScreen.bounds;
+        self.textWindow=scene?[[P14Window alloc] initWithWindowScene:scene]:[[P14Window alloc] initWithFrame:b];
+        self.textWindow.frame=b; self.textWindow.windowLevel=UIWindowLevelAlert+5; self.textWindow.backgroundColor=UIColor.clearColor;
+        UIViewController *vc=[UIViewController new]; vc.view.backgroundColor=UIColor.clearColor; self.textWindow.rootViewController=vc;
+        self.gameText=[[UILabel alloc] initWithFrame:CGRectMake(12,90,b.size.width-24,80)];
+        self.gameText.textAlignment=NSTextAlignmentCenter; self.gameText.numberOfLines=0; self.gameText.userInteractionEnabled=NO;
+        [vc.view addSubview:self.gameText]; self.textWindow.hidden=NO; [P14EmbeddedWindows() addObject:self.textWindow];
+    }
+    self.textWindow.hidden=NO; [self applyTextStyle];
+}
+- (void)loadSoundCloud {
+    NSString *url=[self.soundField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if(!url.length) return;
+    [NSUserDefaults.standardUserDefaults setObject:url forKey:@"VT14.Game.SoundURL"];
+    NSString *escaped=[url stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
+    NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' scrolling='no' frameborder='0' allow='autoplay' src='https://w.soundcloud.com/player/?url=%@&color=%%23a970ff&auto_play=false'></iframe></body></html>",escaped];
+    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:@"https://w.soundcloud.com"]];
+}
+@end
+
+
 #pragma mark - Menu
 
 __attribute__((objc_runtime_name("VT14V1_P14Menu")))
@@ -3822,7 +4037,10 @@ static P14Menu *gMenu;
     P14Module *dpad=P14MakeModule(@"DPad",nil,NO,NO);
     dpad.startBlock=^{P14DPadStart();};
     dpad.stopBlock=^{P14DPadStop();};
-    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch, dpad];
+    P14Module *gameStudio=P14MakeModule(@"Game Studio",nil,NO,NO);
+    gameStudio.startBlock=^{[[P14GameStudio shared] open];};
+    gameStudio.stopBlock=^{[[P14GameStudio shared] close];};
+    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch, dpad, gameStudio];
 
     [self buildIcon];
     [self buildPanel];
@@ -3997,8 +4215,8 @@ static P14Menu *gMenu;
     self.panelScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 74, w, 426)];
     self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleWidth;
     [body addSubview:self.panelScroll];
-    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"DPad":@"dpad.fill", @"Satella":@"arrow.up.right.square"};
-    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"DPad", @"AutoBoost", @"Satella"]];
+    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"DPad":@"dpad.fill", @"Satella":@"arrow.up.right.square", @"Game Studio":@"slider.horizontal.3"};
+    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"DPad", @"AutoBoost", @"Satella", @"Game Studio"]];
     CGFloat y = 0;
     for (NSArray *group in groups) {
         UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(18, y, w - 36, 24)];
