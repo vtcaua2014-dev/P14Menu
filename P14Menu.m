@@ -3907,7 +3907,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     NSString *msg=s.on?(hz>=120?@"Solicitação de 120 Hz salva. O jogo precisa aceitar ProMotion.":@"Este dispositivo/tela informa limite inferior a 120 Hz."):@"Limite máximo desativado.";
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Performance" message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-    [self.window.rootViewController presentViewController:a animated:YES completion:nil];
+    UIViewController *host=self.messageField.window.rootViewController;
+    if(host && !host.presentedViewController) [host presentViewController:a animated:YES completion:nil];
 }
 - (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; }
 - (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; }
