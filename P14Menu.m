@@ -3864,12 +3864,10 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     if(style==1) font=[UIFont boldSystemFontOfSize:size];
     if(style==2) font=[UIFont italicSystemFontOfSize:size];
     NSMutableDictionary *attrs=[NSMutableDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
-    NSInteger mask=0;
-    if([d boolForKey:@"VT14.Game.Mark.0"] || style==1) mask|=NSUnderlineStyleThick; // bold via font above
     if([d boolForKey:@"VT14.Game.Mark.1"] || style==2) attrs[NSObliquenessAttributeName]=@0.22;
     if([d boolForKey:@"VT14.Game.Mark.2"]) attrs[NSStrikethroughStyleAttributeName]=@(NSUnderlineStyleSingle);
     if([d boolForKey:@"VT14.Game.Mark.3"]) attrs[NSUnderlineStyleAttributeName]=@(NSUnderlineStyleSingle);
-    self.gameText.attributedText=[[NSAttributedString alloc] initWithString:d.stringForKey(@"VT14.Game.Text")?:@"" attributes:attrs];
+    self.gameText.attributedText=[[NSAttributedString alloc] initWithString:[d stringForKey:@"VT14.Game.Text"]?:@"" attributes:attrs];
     self.gameText.textColor=UIColor.whiteColor;
 }
 - (void)showText {
