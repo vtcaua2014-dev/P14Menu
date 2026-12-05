@@ -3731,6 +3731,58 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     s.minimumValue=min; s.maximumValue=max; s.value=value; s.tintColor=P14Accent();
     [s addTarget:self action:action forControlEvents:UIControlEventValueChanged]; [parent addSubview:s]; return s;
 }
+- (CGFloat)buildInlineAtY:(CGFloat)y parent:(UIView *)parent {
+    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+    UILabel *heading=[self label:@"GAME STUDIO · TEXTO NA TELA" y:y parent:parent]; heading.frame=CGRectMake(14,y,286,24); y+=30;
+    self.messageField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)];
+    self.messageField.borderStyle=UITextBorderStyleRoundedRect; self.messageField.backgroundColor=UIColor.whiteColor; self.messageField.textColor=UIColor.blackColor; self.messageField.placeholder=@"Digite o texto (até 200 caracteres)"; self.messageField.text=[d stringForKey:@"VT14.Game.Text"]?:@""; self.messageField.delegate=self;
+    [self.messageField addTarget:self action:@selector(textChanged:) forControlEvents:UIControlEventEditingChanged]; [parent addSubview:self.messageField]; y+=46;
+    [self label:@"Fonte" y:y parent:parent]; y+=24;
+    UISegmentedControl *font=[self segments:@[@"Bold",@"Classic",@"Comic",@"Freehand"] y:y parent:parent action:@selector(fontChanged:)]; font.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Font"]; y+=38;
+    UISegmentedControl *font2=[self segments:@[@"Moderna",@"Rústica",@"Serif",@"Typewriter"] y:y parent:parent action:@selector(fontChanged:)]; font2.tag=2; font2.selectedSegmentIndex=MAX(0,(NSInteger)[d integerForKey:@"VT14.Game.Font"]-4); y+=40;
+    [self label:@"Estilo e tamanho" y:y parent:parent]; y+=24;
+    UISegmentedControl *style=[self segments:@[@"Regular",@"Bold",@"Itálico"] y:y parent:parent action:@selector(styleChanged:)]; style.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Style"]; y+=38;
+    UISegmentedControl *size=[self segments:@[@"16",@"20",@"32",@"48"] y:y parent:parent action:@selector(sizeChanged:)]; size.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Size"]; y+=40;
+    [self label:@"Cor" y:y parent:parent]; y+=24;
+    UISegmentedControl *color=[self segments:@[@"Branco",@"Gradiente"] y:y parent:parent action:@selector(colorModeChanged:)]; color.selectedSegmentIndex=[d integerForKey:@"VT14.Game.ColorMode"]; y+=40;
+    UISegmentedControl *marks=[self segments:@[@"Negrito",@"Itálico",@"Tachado",@"Sublinhado"] y:y parent:parent action:@selector(inlineMarkChanged:)]; marks.tag=77; y+=40;
+    UIButton *show=[UIButton buttonWithType:UIButtonTypeSystem]; show.frame=CGRectMake(14,y,286,36); [show setTitle:@"Mostrar / atualizar texto no jogo" forState:UIControlStateNormal]; [show setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; show.backgroundColor=P14Accent(); show.layer.cornerRadius=9; [show addTarget:self action:@selector(showText) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:show]; y+=46;
+    [self label:@"MEDIA CENTER" y:y parent:parent]; y+=28;
+    UISegmentedControl *provider=[self segments:@[@"SoundCloud",@"Spotify",@"YouTube"] y:y parent:parent action:@selector(providerChanged:)]; provider.tag=88; provider.selectedSegmentIndex=[d integerForKey:@"VT14.Game.MediaProvider"]; y+=40;
+    self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)]; self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor; self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole o link da faixa / playlist / vídeo"; self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [parent addSubview:self.soundField]; y+=44;
+    UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(14,y,286,36); [play setTitle:@"Carregar player" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSelectedMedia) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:play]; y+=42;
+    UIView *card=[[UIView alloc] initWithFrame:CGRectMake(12,y,290,166)]; card.backgroundColor=UIColor.whiteColor; card.layer.cornerRadius=8; [parent addSubview:card]; self.soundCard=card;
+    self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer]; y+=176;
+    return y;
+}
+- (void)inlineMarkChanged:(UISegmentedControl *)s {
+    NSInteger idx=s.selectedSegmentIndex; NSString *key=[NSString stringWithFormat:@"VT14.Game.Mark.%ld",(long)idx];
+    [NSUserDefaults.standardUserDefaults setBool:![NSUserDefaults.standardUserDefaults boolForKey:key] forKey:key]; [self applyTextStyle];
+}
+- (void)providerChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.MediaProvider"]; }
+- (void)loadSelectedMedia {
+    NSString *raw=[self.soundField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSURLComponents *c=[NSURLComponents componentsWithString:raw]; NSString *host=c.host.lowercaseString;
+    if(!c || !host.length) return;
+    NSInteger provider=[NSUserDefaults.standardUserDefaults integerForKey:@"VT14.Game.MediaProvider"];
+    NSString *embed=nil;
+    if(provider==0 && ([host isEqualToString:@"soundcloud.com"] || [host isEqualToString:@"www.soundcloud.com"] || [host isEqualToString:@"on.soundcloud.com"])) {
+        NSString *q=[raw stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
+        embed=[NSString stringWithFormat:@"https://w.soundcloud.com/player/?url=%@&color=%%23a970ff",q];
+    } else if(provider==1 && ([host isEqualToString:@"open.spotify.com"] || [host isEqualToString:@"www.spotify.com"])) {
+        NSString *path=c.path ?: @""; if([path hasPrefix:@"/embed/"]) embed=[@"https://open.spotify.com" stringByAppendingString:path]; else if(path.length>1) embed=[NSString stringWithFormat:@"https://open.spotify.com/embed%@",path];
+    } else if(provider==2 && ([host isEqualToString:@"youtu.be"] || [host isEqualToString:@"www.youtube.com"] || [host isEqualToString:@"youtube.com"] || [host isEqualToString:@"m.youtube.com"])) {
+        NSString *video=nil;
+        if([host containsString:@"youtu.be"]) video=[c.path stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/"]];
+        else if([c.path containsString:@"/shorts/"] || [c.path containsString:@"/live/"] || [c.path containsString:@"/embed/"]) video=[[c.path componentsSeparatedByString:@"/"] lastObject];
+        else if([c.path isEqualToString:@"/watch"]) for(NSURLQueryItem *item in c.queryItems) if([item.name isEqualToString:@"v"]) video=item.value;
+        if(video.length) embed=[NSString stringWithFormat:@"https://www.youtube.com/embed/%@",video];
+    }
+    if(!embed.length) { NSLog(@"[P14Menu] URL incompatível com o player selecionado"); return; }
+    [NSUserDefaults.standardUserDefaults setObject:raw forKey:@"VT14.Game.SoundURL"];
+    NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' src='%@' frameborder='0' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe></body></html>",embed];
+    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:embed]];
+}
 - (void)open {
     if(self.window) { self.window.hidden=NO; return; }
     UIWindowScene *scene=P14ForegroundWindowScene();
@@ -4037,10 +4089,7 @@ static P14Menu *gMenu;
     P14Module *dpad=P14MakeModule(@"DPad",nil,NO,NO);
     dpad.startBlock=^{P14DPadStart();};
     dpad.stopBlock=^{P14DPadStop();};
-    P14Module *gameStudio=P14MakeModule(@"Game Studio",nil,NO,NO);
-    gameStudio.startBlock=^{[[P14GameStudio shared] open];};
-    gameStudio.stopBlock=^{[[P14GameStudio shared] close];};
-    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch, dpad, gameStudio];
+    self.modules = @[liveSplit, chrono, satella, floatingClock, dsDigital, fpsCounter, pipFloat, vtimer, autoBoost, stopwatch, dpad];
 
     [self buildIcon];
     [self buildPanel];
@@ -4215,8 +4264,8 @@ static P14Menu *gMenu;
     self.panelScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 74, w, 426)];
     self.panelScroll.autoresizingMask = UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleWidth;
     [body addSubview:self.panelScroll];
-    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"DPad":@"dpad.fill", @"Satella":@"arrow.up.right.square", @"Game Studio":@"slider.horizontal.3"};
-    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"DPad", @"AutoBoost", @"Satella", @"Game Studio"]];
+    NSDictionary *icons = @{@"LiveSplit":@"flag.fill", @"Chrono":@"timer", @"Floating Clock":@"clock", @"Floating Stopwatch":@"stopwatch.fill", @"IOSTimer":@"stopwatch", @"PiP Float":@"pip", @"VTimer":@"slider.horizontal.3", @"FPS Counter":@"waveform.path.ecg", @"AutoBoost":@"bolt", @"DPad":@"dpad.fill", @"Satella":@"arrow.up.right.square"};
+    NSArray *groups = @[@[@"VTimer", @"LiveSplit", @"Chrono", @"Floating Clock", @"Floating Stopwatch", @"PiP Float", @"IOSTimer"], @[@"FPS Counter", @"DPad", @"AutoBoost", @"Satella"]];
     CGFloat y = 0;
     for (NSArray *group in groups) {
         UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(18, y, w - 36, 24)];
@@ -4258,6 +4307,8 @@ static P14Menu *gMenu;
         }
         y += 8;
     }
+    y += 8;
+    y = [[P14GameStudio shared] buildInlineAtY:y parent:self.panelScroll];
     UIButton *discord = [UIButton buttonWithType:UIButtonTypeSystem];
     discord.frame = CGRectMake(8,y,w-16,40);
     [discord setTitle:@"Discord SurfVT14" forState:UIControlStateNormal];
