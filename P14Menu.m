@@ -3734,6 +3734,23 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 - (CGFloat)buildInlineAtY:(CGFloat)y parent:(UIView *)parent {
     NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
     UILabel *heading=[self label:@"GAME STUDIO · TEXTO NA TELA" y:y parent:parent]; heading.frame=CGRectMake(14,y,286,24); y+=30;
+
+    // Ajustes gráficos e de exibição ficam disponíveis na mesma aba do menu.
+    [self label:@"Qualidade gráfica" y:y parent:parent]; y+=25;
+    UISegmentedControl *inlineQuality=[self segments:@[@"LOW",@"HIGH"] y:y parent:parent action:@selector(qualityChanged:)];
+    inlineQuality.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Quality"]; y+=38;
+    [self label:@"Saturação" y:y parent:parent]; y+=24;
+    UISlider *inlineSat=[self slider:0 max:300 value:[d objectForKey:@"VT14.Game.Saturation"]?[d floatForKey:@"VT14.Game.Saturation"]:100 y:y parent:parent action:@selector(saturationChanged:)];
+    inlineSat.tag=101; y+=34;
+    [self label:@"Performance máxima (até 120 Hz, se suportado)" y:y parent:parent]; y+=24;
+    UISwitch *inlineFPS=[UISwitch new]; inlineFPS.frame=CGRectMake(236,y,50,30); inlineFPS.on=[d boolForKey:@"VT14.Game.MaxFPS"];
+    [inlineFPS addTarget:self action:@selector(maxFPSChanged:) forControlEvents:UIControlEventValueChanged]; [parent addSubview:inlineFPS]; y+=40;
+    [self label:@"Resolução esticada" y:y parent:parent]; y+=25;
+    UISegmentedControl *inlineResolution=[self segments:@[@"Off",@"4:3",@"150×1080",@"100×180",@"60×1080"] y:y parent:parent action:@selector(resolutionChanged:)];
+    inlineResolution.selectedSegmentIndex=MAX(0,MIN(4,(NSInteger)[d integerForKey:@"VT14.Game.Resolution"])); y+=38;
+    [self label:@"Intensidade do esticamento" y:y parent:parent]; y+=23;
+    [self slider:0 max:100 value:[d floatForKey:@"VT14.Game.Stretch"] y:y parent:parent action:@selector(stretchChanged:)]; y+=38;
+
     self.messageField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)];
     self.messageField.borderStyle=UITextBorderStyleRoundedRect; self.messageField.backgroundColor=UIColor.whiteColor; self.messageField.textColor=UIColor.blackColor; self.messageField.placeholder=@"Digite o texto (até 200 caracteres)"; self.messageField.text=[d stringForKey:@"VT14.Game.Text"]?:@""; self.messageField.delegate=self;
     [self.messageField addTarget:self action:@selector(textChanged:) forControlEvents:UIControlEventEditingChanged]; [parent addSubview:self.messageField]; y+=46;
@@ -3940,13 +3957,29 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     if(!self.textWindow) {
         UIWindowScene *scene=P14ForegroundWindowScene(); CGRect b=UIScreen.mainScreen.bounds;
         self.textWindow=scene?[[P14Window alloc] initWithWindowScene:scene]:[[P14Window alloc] initWithFrame:b];
-        self.textWindow.frame=b; self.textWindow.windowLevel=UIWindowLevelAlert+5; self.textWindow.backgroundColor=UIColor.clearColor;
-        UIViewController *vc=[UIViewController new]; vc.view.backgroundColor=UIColor.clearColor; self.textWindow.rootViewController=vc;
+        self.textWindow.frame=b;
+        self.textWindow.windowLevel=UIWindowLevelAlert+1001;
+        self.textWindow.backgroundColor=UIColor.clearColor;
+        self.textWindow.opaque=NO;
+        self.textWindow.hidden=NO;
+        UIViewController *vc=[UIViewController new]; vc.view.backgroundColor=UIColor.clearColor; vc.view.opaque=NO; self.textWindow.rootViewController=vc;
         self.gameText=[[UILabel alloc] initWithFrame:CGRectMake(12,90,b.size.width-24,80)];
-        self.gameText.textAlignment=NSTextAlignmentCenter; self.gameText.numberOfLines=0; self.gameText.userInteractionEnabled=NO;
-        [vc.view addSubview:self.gameText]; self.textWindow.hidden=NO; [P14EmbeddedWindows() addObject:self.textWindow];
+        self.gameText.textAlignment=NSTextAlignmentCenter;
+        self.gameText.numberOfLines=0;
+        self.gameText.userInteractionEnabled=NO;
+        self.gameText.backgroundColor=UIColor.clearColor;
+        self.gameText.textColor=UIColor.whiteColor;
+        self.gameText.adjustsFontSizeToFitWidth=YES;
+        self.gameText.minimumScaleFactor=0.35;
+        self.gameText.layer.zPosition=1002;
+        [vc.view addSubview:self.gameText];
+        [P14EmbeddedWindows() addObject:self.textWindow];
     }
-    self.textWindow.hidden=NO; [self applyTextStyle];
+    self.textWindow.hidden=NO;
+    [self.textWindow setNeedsLayout];
+    [self.textWindow layoutIfNeeded];
+    [self.textWindow.rootViewController.view bringSubviewToFront:self.gameText];
+    [self applyTextStyle];
 }
 - (void)loadSoundCloud {
     NSString *url=[self.soundField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
