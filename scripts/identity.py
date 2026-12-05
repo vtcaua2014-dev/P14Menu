@@ -13,7 +13,7 @@ if not re.fullmatch(r"[0-9a-f]{40}", commit) or os.getenv("GITHUB_SHA", commit) 
     raise SystemExit("Checkout and requested revision differ")
 logo = (root / "assets/VT14.jpg").read_bytes()
 digest = hashlib.sha256(logo).hexdigest()
-if digest != "f3746bf252c9661e77e4153a7da3e35fec238a1db89bbe9a463fa55ef995bb93":
+if digest != "7e519dc1192ea845b5d3dfbbec4b095b0b5c9f768d9861c89e8ffbb0e01a2fdb":
     raise SystemExit("Unexpected VT14 logo")
 encoded = base64.b64encode(logo).decode("ascii")
 assert base64.b64decode(encoded, validate=True) == logo
