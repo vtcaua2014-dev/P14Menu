@@ -9,6 +9,7 @@
 #import <Photos/Photos.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <math.h>
 #import <WebKit/WebKit.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -3706,6 +3707,10 @@ static IMP P14OriginalDisplayLinkAddToRunLoop = NULL;
 static IMP P14OriginalScrollSetDelay = NULL;
 static char P14OriginalDrawableSizeKey;
 static char P14OriginalLayerFiltersKey;
+static char P14OriginalScrollDelayKey;
+static char P14OriginalDisplayRangeKey;
+static char P14OriginalDisplayFPSKey;
+static NSHashTable<CADisplayLink *> *P14TrackedDisplayLinks;
 static BOOL P14RuntimeHooksInstalled = NO;
 
 static BOOL P14GameWindow(UIWindow *window) {
@@ -3804,8 +3809,33 @@ static void P14ApplySaturationToWindow(UIWindow *window) {
         NSLog(@"[P14Menu] Falha ao aplicar matriz de saturação: %@",exception);
     }
 }
+static void P14ApplyTrackedDisplayLinks(void) {
+    if(!P14TrackedDisplayLinks) return;
+    for(CADisplayLink *link in P14TrackedDisplayLinks.allObjects) {
+        if(P14MaxFPSRequested()) {
+            if(@available(iOS 15.0,*)) {
+                if(!objc_getAssociatedObject(link,&P14OriginalDisplayRangeKey)) {
+                    CAFrameRateRange old=link.preferredFrameRateRange;
+                    objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,[NSValue value:&old withObjCType:@encode(CAFrameRateRange)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                NSInteger hz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+                CAFrameRateRange forced={60.0,(float)hz,(float)hz};
+                if(P14OriginalDisplayLinkSetRange) ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,@selector(setPreferredFrameRateRange:),forced);
+            } else {
+                if(!objc_getAssociatedObject(link,&P14OriginalDisplayFPSKey)) objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,@(link.preferredFramesPerSecond),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                if(P14OriginalDisplayLinkSetFPS) ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,@selector(setPreferredFramesPerSecond:),MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+            }
+        } else {
+            NSValue *savedRange=objc_getAssociatedObject(link,&P14OriginalDisplayRangeKey);
+            if(savedRange && P14OriginalDisplayLinkSetRange) { CAFrameRateRange old; [savedRange getValue:&old]; ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,@selector(setPreferredFrameRateRange:),old); objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            NSNumber *savedFPS=objc_getAssociatedObject(link,&P14OriginalDisplayFPSKey);
+            if(savedFPS && P14OriginalDisplayLinkSetFPS) { ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,@selector(setPreferredFramesPerSecond:),savedFPS.integerValue); objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        }
+    }
+}
 static void P14ApplyRuntimeGameTuning(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
+        P14ApplyTrackedDisplayLinks();
         for(UIWindow *window in UIApplication.sharedApplication.windows) {
             if(!P14GameWindow(window)) continue;
             P14ApplySaturationToWindow(window);
@@ -3814,7 +3844,12 @@ static void P14ApplyRuntimeGameTuning(void) {
                 NSMutableArray<UIView *> *stack=[NSMutableArray arrayWithObject:window];
                 while(stack.count) {
                     UIView *view=stack.lastObject; [stack removeLastObject];
-                    if([view isKindOfClass:UIScrollView.class]) ((UIScrollView *)view).delaysContentTouches=NO;
+                    if([view isKindOfClass:UIScrollView.class]) {
+                        UIScrollView *scroll=(UIScrollView *)view;
+                        NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
+                        if(!saved) { saved=@(scroll.delaysContentTouches); objc_setAssociatedObject(scroll,&P14OriginalScrollDelayKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+                        scroll.delaysContentTouches=P14TouchTuningEnabled()?NO:saved.boolValue;
+                    }
                     [stack addObjectsFromArray:view.subviews];
                 }
             }
@@ -3824,6 +3859,7 @@ static void P14ApplyRuntimeGameTuning(void) {
 static void P14HookDisplayLinkSetRange(CADisplayLink *link, SEL command, CAFrameRateRange range) {
     if(P14OriginalDisplayLinkSetRange) {
         if(P14MaxFPSRequested()) {
+            objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,[NSValue value:&range withObjCType:@encode(CAFrameRateRange)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             NSInteger maxHz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
             CAFrameRateRange forced={60.0,(float)maxHz,(float)maxHz};
             ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,command,forced);
@@ -3832,11 +3868,14 @@ static void P14HookDisplayLinkSetRange(CADisplayLink *link, SEL command, CAFrame
 }
 static void P14HookDisplayLinkSetFPS(CADisplayLink *link, SEL command, NSInteger fps) {
     if(P14OriginalDisplayLinkSetFPS) {
+        if(P14MaxFPSRequested()) objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,@(fps),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         NSInteger requested=P14MaxFPSRequested() ? MIN(120,UIScreen.mainScreen.maximumFramesPerSecond) : fps;
         ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,command,requested);
     }
 }
 static void P14HookDisplayLinkAdd(CADisplayLink *link, SEL command, NSRunLoop *runLoop, NSRunLoopMode mode) {
+    if(!P14TrackedDisplayLinks) P14TrackedDisplayLinks=[NSHashTable weakObjectsHashTable];
+    [P14TrackedDisplayLinks addObject:link];
     if(P14MaxFPSRequested()) {
         if(@available(iOS 15.0,*)) {
             NSInteger maxHz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
@@ -3863,6 +3902,7 @@ static void P14InstallRuntimeGameTuningHooks(void) {
     if(range) P14OriginalDisplayLinkSetRange=method_setImplementation(range,(IMP)P14HookDisplayLinkSetRange);
     Method fps=class_getInstanceMethod(CADisplayLink.class,@selector(setPreferredFramesPerSecond:));
     if(fps) P14OriginalDisplayLinkSetFPS=method_setImplementation(fps,(IMP)P14HookDisplayLinkSetFPS);
+    P14TrackedDisplayLinks=[NSHashTable weakObjectsHashTable];
     Method add=class_getInstanceMethod(CADisplayLink.class,@selector(addToRunLoop:forMode:));
     if(add) P14OriginalDisplayLinkAddToRunLoop=method_setImplementation(add,(IMP)P14HookDisplayLinkAdd);
     Method delay=class_getInstanceMethod(UIScrollView.class,@selector(setDelaysContentTouches:));
