@@ -3773,9 +3773,14 @@ static void P14HookMetalSetDrawableSize(CAMetalLayer *layer, SEL command, CGSize
     CGSize adjusted=P14AdjustedDrawableSize(layer,size);
     ((void(*)(id,SEL,CGSize))P14OriginalMetalSetDrawableSize)(layer,command,adjusted);
 }
+static void P14ApplyMetalLayerTree(CALayer *layer) {
+    if(!layer) return;
+    if([layer isKindOfClass:CAMetalLayer.class]) P14ApplyMetalLayer((CAMetalLayer *)layer);
+    for(CALayer *child in layer.sublayers) P14ApplyMetalLayerTree(child);
+}
 static void P14ApplyMetalLayersInView(UIView *view) {
     if(!view) return;
-    if([view.layer isKindOfClass:CAMetalLayer.class]) P14ApplyMetalLayer((CAMetalLayer *)view.layer);
+    P14ApplyMetalLayerTree(view.layer);
     for(UIView *child in view.subviews) P14ApplyMetalLayersInView(child);
 }
 static void P14ApplySaturationToWindow(UIWindow *window) {
