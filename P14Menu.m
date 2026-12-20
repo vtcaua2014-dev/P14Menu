@@ -9,6 +9,7 @@
 #import <Photos/Photos.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <math.h>
 #import <WebKit/WebKit.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -3694,6 +3695,291 @@ static BOOL P14WindowFromFile(UIWindow *window, NSString *file) {
 }
 
 
+
+#pragma mark - Runtime Game Tuning
+
+// Best-effort native tuning for games that use UIKit + Core Animation + Metal.
+// Engine-owned render loops and GPU post-processing still require an engine adapter.
+static IMP P14OriginalMetalSetDrawableSize = NULL;
+static IMP P14OriginalDisplayLinkSetRange = NULL;
+static IMP P14OriginalDisplayLinkSetFPS = NULL;
+static IMP P14OriginalDisplayLinkAddToRunLoop = NULL;
+static IMP P14OriginalScrollSetDelay = NULL;
+static IMP P14OriginalViewDidMoveToWindow = NULL;
+static char P14OriginalDrawableSizeKey;
+static char P14OriginalLayerFiltersKey;
+static char P14OriginalScrollDelayKey;
+static char P14OriginalMultipleTouchKey;
+static char P14OriginalExclusiveTouchKey;
+static char P14OriginalGestureDelayBeganKey;
+static char P14OriginalGestureDelayEndedKey;
+static char P14OriginalDisplayRangeKey;
+static char P14OriginalDisplayFPSKey;
+static NSHashTable<CADisplayLink *> *P14TrackedDisplayLinks;
+static BOOL P14RuntimeHooksInstalled = NO;
+
+static BOOL P14GameWindow(UIWindow *window) {
+    return window && window.windowLevel <= UIWindowLevelNormal + 0.01;
+}
+static BOOL P14TouchTuningEnabled(void) {
+    id value=[NSUserDefaults.standardUserDefaults objectForKey:@"VT14.Game.TouchResponsive"];
+    return value ? [value boolValue] : YES;
+}
+static BOOL P14MaxFPSRequested(void) {
+    return [NSUserDefaults.standardUserDefaults boolForKey:@"VT14.Game.MaxFPS"];
+}
+static CGFloat P14QualityScale(void) {
+    return [NSUserDefaults.standardUserDefaults integerForKey:@"VT14.Game.Quality"]==0 ? 0.72 : 1.0;
+}
+static CGSize P14AdjustedDrawableSize(CAMetalLayer *layer, CGSize requested) {
+    if(requested.width<=0 || requested.height<=0) return requested;
+    CGFloat scale=P14QualityScale();
+    NSInteger mode=[NSUserDefaults.standardUserDefaults integerForKey:@"VT14.Game.Resolution"];
+    CGFloat intensity=MAX(0,MIN(100,[NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.Stretch"]))/100.0;
+    CGFloat ratios[]={0.0,4.0/3.0,16.0/9.0,19.5/9.0,21.0/9.0};
+    CGFloat ratio=requested.width/requested.height;
+    if(mode>0 && mode<5 && intensity>0) {
+        CGFloat target=ratios[mode];
+        ratio=ratio+(target-ratio)*intensity;
+    }
+    CGFloat area=requested.width*requested.height*scale*scale;
+    CGFloat width=sqrt(area*ratio);
+    CGFloat height=sqrt(area/ratio);
+    // CAMetalLayer não expõe maximumDrawableSize no SDK público.
+    // O drawable é limitado pelo tamanho solicitado e pelo sistema; não
+    // consultamos seletores privados adicionais no caminho de renderização.
+    return CGSizeMake(MAX(1,round(width)),MAX(1,round(height)));
+}
+static void P14ApplyMetalLayer(CAMetalLayer *layer) {
+    if(!layer || !P14OriginalMetalSetDrawableSize) return;
+    NSValue *saved=objc_getAssociatedObject(layer,&P14OriginalDrawableSizeKey);
+    // Camadas que já existiam antes da instalação dos hooks não passaram
+    // pelo setter interceptado. Captura o drawable atual como baseline.
+    if(!saved) {
+        CGSize current=layer.drawableSize;
+        if(current.width<=0 || current.height<=0) return;
+        saved=[NSValue valueWithCGSize:current];
+        objc_setAssociatedObject(layer,&P14OriginalDrawableSizeKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    CGSize original=saved.CGSizeValue;
+    CGSize adjusted=P14AdjustedDrawableSize(layer,original);
+    ((void(*)(id,SEL,CGSize))P14OriginalMetalSetDrawableSize)(layer,@selector(setDrawableSize:),adjusted);
+}
+static void P14HookMetalSetDrawableSize(CAMetalLayer *layer, SEL command, CGSize size) {
+    if(!P14OriginalMetalSetDrawableSize) return;
+    id delegate=layer.delegate;
+    UIWindow *window=[delegate isKindOfClass:UIView.class] ? [(UIView *)delegate window] : nil;
+    if(!P14GameWindow(window)) {
+        ((void(*)(id,SEL,CGSize))P14OriginalMetalSetDrawableSize)(layer,command,size);
+        return;
+    }
+    objc_setAssociatedObject(layer,&P14OriginalDrawableSizeKey,[NSValue valueWithCGSize:size],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGSize adjusted=P14AdjustedDrawableSize(layer,size);
+    ((void(*)(id,SEL,CGSize))P14OriginalMetalSetDrawableSize)(layer,command,adjusted);
+}
+static void P14ApplyMetalLayerTree(CALayer *layer) {
+    if(!layer) return;
+    if([layer isKindOfClass:CAMetalLayer.class]) P14ApplyMetalLayer((CAMetalLayer *)layer);
+    for(CALayer *child in layer.sublayers) P14ApplyMetalLayerTree(child);
+}
+static void P14ApplyMetalLayersInView(UIView *view) {
+    if(!view) return;
+    P14ApplyMetalLayerTree(view.layer);
+    for(UIView *child in view.subviews) P14ApplyMetalLayersInView(child);
+}
+static void P14ApplySaturationToWindow(UIWindow *window) {
+    if(!P14GameWindow(window)) return;
+    CGFloat saturation=[NSUserDefaults.standardUserDefaults objectForKey:@"VT14.Game.Saturation"] ?
+        [NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.Saturation"]/100.0 : 1.0;
+    saturation=MAX(0,MIN(3,saturation));
+    CALayer *layer=window.layer;
+    NSArray *original=objc_getAssociatedObject(layer,&P14OriginalLayerFiltersKey);
+    if(!original) {
+        @try { original=[layer valueForKey:@"filters"] ?: @[]; objc_setAssociatedObject(layer,&P14OriginalLayerFiltersKey,original,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        @catch(NSException *exception) { NSLog(@"[P14Menu] CA layer filters indisponíveis: %@",exception); return; }
+    }
+    if(fabs(saturation-1.0)<0.01) {
+        @try { [layer setValue:original forKey:@"filters"]; } @catch(NSException *exception) { NSLog(@"[P14Menu] Não foi possível restaurar filtros: %@",exception); }
+        return;
+    }
+    Class filterClass=NSClassFromString(@"CAFilter");
+    SEL factory=NSSelectorFromString(@"filterWithType:");
+    if(!filterClass || ![filterClass respondsToSelector:factory]) {
+        NSLog(@"[P14Menu] CAFilter colorMatrix não disponível nesta versão do sistema.");
+        return;
+    }
+    id (*makeFilter)(id,SEL,id)=(id(*)(id,SEL,id))[filterClass methodForSelector:factory];
+    id filter=makeFilter(filterClass,factory,@"colorMatrix");
+    if(!filter) return;
+    CGFloat s=saturation;
+    NSArray *r=@[@(0.213+0.787*s),@(0.715-0.715*s),@(0.072-0.072*s),@0];
+    NSArray *g=@[@(0.213-0.213*s),@(0.715+0.285*s),@(0.072-0.072*s),@0];
+    NSArray *b=@[@(0.213-0.213*s),@(0.715-0.715*s),@(0.072+0.928*s),@0];
+    @try {
+        [filter setValue:r forKey:@"inputRVector"];
+        [filter setValue:g forKey:@"inputGVector"];
+        [filter setValue:b forKey:@"inputBVector"];
+        [filter setValue:@[@0,@0,@0,@1] forKey:@"inputAVector"];
+        [filter setValue:@[@0,@0,@0,@0] forKey:@"inputBiasVector"];
+        [layer setValue:[original arrayByAddingObject:filter] forKey:@"filters"];
+    } @catch(NSException *exception) {
+        NSLog(@"[P14Menu] Falha ao aplicar matriz de saturação: %@",exception);
+    }
+}
+static void P14ApplyTrackedDisplayLinks(void) {
+    if(!P14TrackedDisplayLinks) return;
+    for(CADisplayLink *link in P14TrackedDisplayLinks.allObjects) {
+        if(P14MaxFPSRequested()) {
+            if(@available(iOS 15.0,*)) {
+                if(!objc_getAssociatedObject(link,&P14OriginalDisplayRangeKey)) {
+                    CAFrameRateRange old=link.preferredFrameRateRange;
+                    objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,[NSValue value:&old withObjCType:@encode(CAFrameRateRange)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                NSInteger hz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+                CAFrameRateRange forced={60.0,(float)hz,(float)hz};
+                if(P14OriginalDisplayLinkSetRange) ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,@selector(setPreferredFrameRateRange:),forced);
+            } else {
+                if(!objc_getAssociatedObject(link,&P14OriginalDisplayFPSKey)) objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,@(link.preferredFramesPerSecond),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                if(P14OriginalDisplayLinkSetFPS) ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,@selector(setPreferredFramesPerSecond:),MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+            }
+        } else {
+            NSValue *savedRange=objc_getAssociatedObject(link,&P14OriginalDisplayRangeKey);
+            if(savedRange && P14OriginalDisplayLinkSetRange) { CAFrameRateRange old; [savedRange getValue:&old]; ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,@selector(setPreferredFrameRateRange:),old); objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            NSNumber *savedFPS=objc_getAssociatedObject(link,&P14OriginalDisplayFPSKey);
+            if(savedFPS && P14OriginalDisplayLinkSetFPS) { ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,@selector(setPreferredFramesPerSecond:),savedFPS.integerValue); objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        }
+    }
+}
+static void P14ApplyTouchToViewTree(UIView *root) {
+    if(!root) return;
+    NSMutableArray<UIView *> *stack=[NSMutableArray arrayWithObject:root];
+    while(stack.count) {
+        UIView *view=stack.lastObject; [stack removeLastObject];
+        if(P14TouchTuningEnabled()) {
+            // Guarda os valores do jogo uma vez para que desativar o ajuste
+            // restaure exatamente o comportamento anterior.
+            if(!objc_getAssociatedObject(view,&P14OriginalMultipleTouchKey))
+                objc_setAssociatedObject(view,&P14OriginalMultipleTouchKey,@(view.multipleTouchEnabled),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if(!objc_getAssociatedObject(view,&P14OriginalExclusiveTouchKey))
+                objc_setAssociatedObject(view,&P14OriginalExclusiveTouchKey,@(view.exclusiveTouch),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            view.multipleTouchEnabled=YES;
+            view.exclusiveTouch=NO;
+            if([view isKindOfClass:UIScrollView.class]) {
+                UIScrollView *scroll=(UIScrollView *)view;
+                NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
+                if(!saved) {
+                    saved=@(scroll.delaysContentTouches);
+                    objc_setAssociatedObject(scroll,&P14OriginalScrollDelayKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                scroll.delaysContentTouches=NO;
+                scroll.canCancelContentTouches=YES;
+            }
+            for(UIGestureRecognizer *gesture in view.gestureRecognizers) {
+                if(!objc_getAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey))
+                    objc_setAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey,@(gesture.delaysTouchesBegan),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                if(!objc_getAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey))
+                    objc_setAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey,@(gesture.delaysTouchesEnded),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                gesture.delaysTouchesBegan=NO;
+                gesture.delaysTouchesEnded=NO;
+            }
+        } else {
+            NSNumber *multi=objc_getAssociatedObject(view,&P14OriginalMultipleTouchKey);
+            NSNumber *exclusive=objc_getAssociatedObject(view,&P14OriginalExclusiveTouchKey);
+            if(multi) view.multipleTouchEnabled=multi.boolValue;
+            if(exclusive) view.exclusiveTouch=exclusive.boolValue;
+            for(UIGestureRecognizer *gesture in view.gestureRecognizers) {
+                NSNumber *began=objc_getAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey);
+                NSNumber *ended=objc_getAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey);
+                if(began) gesture.delaysTouchesBegan=began.boolValue;
+                if(ended) gesture.delaysTouchesEnded=ended.boolValue;
+            }
+            if([view isKindOfClass:UIScrollView.class]) {
+                UIScrollView *scroll=(UIScrollView *)view;
+                NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
+                if(saved) scroll.delaysContentTouches=saved.boolValue;
+            }
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+}
+static void P14ApplyRuntimeGameTuning(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        P14ApplyTrackedDisplayLinks();
+        for(UIWindow *window in P14AllWindows()) {
+            if(!P14GameWindow(window) || [P14EmbeddedWindows() containsObject:window]) continue;
+            P14ApplySaturationToWindow(window);
+            P14ApplyMetalLayersInView(window);
+            P14ApplyTouchToViewTree(window);
+        }
+    });
+}
+static void P14HookDisplayLinkSetRange(CADisplayLink *link, SEL command, CAFrameRateRange range) {
+    if(P14OriginalDisplayLinkSetRange) {
+        if(P14MaxFPSRequested()) {
+            objc_setAssociatedObject(link,&P14OriginalDisplayRangeKey,[NSValue value:&range withObjCType:@encode(CAFrameRateRange)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            NSInteger maxHz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+            CAFrameRateRange forced={60.0,(float)maxHz,(float)maxHz};
+            ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,command,forced);
+        } else ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,command,range);
+    }
+}
+static void P14HookDisplayLinkSetFPS(CADisplayLink *link, SEL command, NSInteger fps) {
+    if(P14OriginalDisplayLinkSetFPS) {
+        if(P14MaxFPSRequested()) objc_setAssociatedObject(link,&P14OriginalDisplayFPSKey,@(fps),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSInteger requested=P14MaxFPSRequested() ? MIN(120,UIScreen.mainScreen.maximumFramesPerSecond) : fps;
+        ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,command,requested);
+    }
+}
+static void P14HookDisplayLinkAdd(CADisplayLink *link, SEL command, NSRunLoop *runLoop, NSRunLoopMode mode) {
+    if(!P14TrackedDisplayLinks) P14TrackedDisplayLinks=[NSHashTable weakObjectsHashTable];
+    [P14TrackedDisplayLinks addObject:link];
+    if(P14MaxFPSRequested()) {
+        if(@available(iOS 15.0,*)) {
+            NSInteger maxHz=MAX(60,MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+            CAFrameRateRange forced={60.0,(float)maxHz,(float)maxHz};
+            if(P14OriginalDisplayLinkSetRange)
+                ((void(*)(id,SEL,CAFrameRateRange))P14OriginalDisplayLinkSetRange)(link,@selector(setPreferredFrameRateRange:),forced);
+        } else if(P14OriginalDisplayLinkSetFPS) {
+            ((void(*)(id,SEL,NSInteger))P14OriginalDisplayLinkSetFPS)(link,@selector(setPreferredFramesPerSecond:),MIN(120,UIScreen.mainScreen.maximumFramesPerSecond));
+        }
+    }
+    if(P14OriginalDisplayLinkAddToRunLoop)
+        ((void(*)(id,SEL,id,id))P14OriginalDisplayLinkAddToRunLoop)(link,command,runLoop,mode);
+}
+static void P14HookScrollSetDelay(UIScrollView *scroll, SEL command, BOOL delayed) {
+    BOOL shouldDelay=P14TouchTuningEnabled() ? NO : delayed;
+    if(P14OriginalScrollSetDelay) ((void(*)(id,SEL,BOOL))P14OriginalScrollSetDelay)(scroll,command,shouldDelay);
+}
+static void P14HookViewDidMoveToWindow(UIView *view, SEL command) {
+    if(P14OriginalViewDidMoveToWindow) ((void(*)(id,SEL))P14OriginalViewDidMoveToWindow)(view,command);
+    UIWindow *window=view.window;
+    if(window && P14GameWindow(window) && ![P14EmbeddedWindows() containsObject:window]) {
+        // Coalesce layer/view discovery; never walk the hierarchy on a render thread.
+        static CFTimeInterval last=0;
+        CFTimeInterval now=CACurrentMediaTime();
+        if(now-last>0.08) { last=now; P14ApplyRuntimeGameTuning(); }
+    }
+}
+static void P14InstallRuntimeGameTuningHooks(void) {
+    if(P14RuntimeHooksInstalled) return;
+    P14RuntimeHooksInstalled=YES;
+    Method metal=class_getInstanceMethod(CAMetalLayer.class,@selector(setDrawableSize:));
+    if(metal) P14OriginalMetalSetDrawableSize=method_setImplementation(metal,(IMP)P14HookMetalSetDrawableSize);
+    Method range=class_getInstanceMethod(CADisplayLink.class,@selector(setPreferredFrameRateRange:));
+    if(range) P14OriginalDisplayLinkSetRange=method_setImplementation(range,(IMP)P14HookDisplayLinkSetRange);
+    Method fps=class_getInstanceMethod(CADisplayLink.class,@selector(setPreferredFramesPerSecond:));
+    if(fps) P14OriginalDisplayLinkSetFPS=method_setImplementation(fps,(IMP)P14HookDisplayLinkSetFPS);
+    P14TrackedDisplayLinks=[NSHashTable weakObjectsHashTable];
+    Method add=class_getInstanceMethod(CADisplayLink.class,@selector(addToRunLoop:forMode:));
+    if(add) P14OriginalDisplayLinkAddToRunLoop=method_setImplementation(add,(IMP)P14HookDisplayLinkAdd);
+    Method delay=class_getInstanceMethod(UIScrollView.class,@selector(setDelaysContentTouches:));
+    if(delay) P14OriginalScrollSetDelay=method_setImplementation(delay,(IMP)P14HookScrollSetDelay);
+    Method moved=class_getInstanceMethod(UIView.class,@selector(didMoveToWindow));
+    if(moved) P14OriginalViewDidMoveToWindow=method_setImplementation(moved,(IMP)P14HookViewDidMoveToWindow);
+    P14ApplyRuntimeGameTuning();
+}
+
+
 #pragma mark - Game Studio (configuração visual independente)
 
 __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
@@ -3708,6 +3994,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 @property(nonatomic,strong) WKWebView *soundPlayer;
 @property(nonatomic,strong) UIView *soundCard;
 @property(nonatomic,strong) CAGradientLayer *textGradient;
+@property(nonatomic,strong) UIButton *textCloseButton;
+@property(nonatomic,strong) UIButton *mediaCloseButton;
 + (instancetype)shared;
 - (void)open;
 - (void)close;
@@ -3736,6 +4024,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     UILabel *heading=[self label:@"GAME STUDIO · TEXTO NA TELA" y:y parent:parent]; heading.frame=CGRectMake(14,y,286,24); y+=30;
 
     // Ajustes gráficos e de exibição ficam disponíveis na mesma aba do menu.
+    [self label:@"Toque responsivo · sem atraso em UIScrollView" y:y parent:parent]; y+=24;
+    UISwitch *inlineTouch=[UISwitch new]; inlineTouch.frame=CGRectMake(236,y,50,30); inlineTouch.on=P14TouchTuningEnabled(); [inlineTouch addTarget:self action:@selector(touchChanged:) forControlEvents:UIControlEventValueChanged]; [parent addSubview:inlineTouch]; y+=39;
     [self label:@"Qualidade gráfica" y:y parent:parent]; y+=25;
     UISegmentedControl *inlineQuality=[self segments:@[@"LOW",@"HIGH"] y:y parent:parent action:@selector(qualityChanged:)];
     inlineQuality.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Quality"]; y+=38;
@@ -3746,7 +4036,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     UISwitch *inlineFPS=[UISwitch new]; inlineFPS.frame=CGRectMake(236,y,50,30); inlineFPS.on=[d boolForKey:@"VT14.Game.MaxFPS"];
     [inlineFPS addTarget:self action:@selector(maxFPSChanged:) forControlEvents:UIControlEventValueChanged]; [parent addSubview:inlineFPS]; y+=40;
     [self label:@"Resolução esticada" y:y parent:parent]; y+=25;
-    UISegmentedControl *inlineResolution=[self segments:@[@"Off",@"4:3",@"150×1080",@"100×180",@"60×1080"] y:y parent:parent action:@selector(resolutionChanged:)];
+    UISegmentedControl *inlineResolution=[self segments:@[@"Off",@"4:3",@"16:9",@"19.5:9",@"21:9"] y:y parent:parent action:@selector(resolutionChanged:)];
     inlineResolution.selectedSegmentIndex=MAX(0,MIN(4,(NSInteger)[d integerForKey:@"VT14.Game.Resolution"])); y+=38;
     [self label:@"Intensidade do esticamento" y:y parent:parent]; y+=23;
     [self slider:0 max:100 value:[d floatForKey:@"VT14.Game.Stretch"] y:y parent:parent action:@selector(stretchChanged:)]; y+=38;
@@ -3769,7 +4059,9 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)]; self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor; self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole o link da faixa / playlist / vídeo"; self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [parent addSubview:self.soundField]; y+=44;
     UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(14,y,286,36); [play setTitle:@"Carregar player" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSelectedMedia) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:play]; y+=42;
     UIView *card=[[UIView alloc] initWithFrame:CGRectMake(12,y,290,166)]; card.backgroundColor=UIColor.whiteColor; card.layer.cornerRadius=8; [parent addSubview:card]; self.soundCard=card;
-    self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer]; y+=176;
+    self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer];
+    UIButton *mediaClose=[UIButton buttonWithType:UIButtonTypeSystem]; mediaClose.frame=CGRectMake(250,4,34,30); [mediaClose setTitle:@"×" forState:UIControlStateNormal]; mediaClose.titleLabel.font=[UIFont systemFontOfSize:25 weight:UIFontWeightBold]; [mediaClose setTitleColor:UIColor.blackColor forState:UIControlStateNormal]; [mediaClose addTarget:self action:@selector(closeMedia) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:mediaClose]; self.mediaCloseButton=mediaClose;
+    y+=176;
     return y;
 }
 - (void)inlineMarkChanged:(UISegmentedControl *)s {
@@ -3796,9 +4088,34 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
         if(video.length) embed=[NSString stringWithFormat:@"https://www.youtube.com/embed/%@",video];
     }
     if(!embed.length) { NSLog(@"[P14Menu] URL incompatível com o player selecionado"); return; }
+    NSURL *embedURL=[NSURL URLWithString:embed];
+    if(!embedURL || ![@[@"https"] containsObject:embedURL.scheme.lowercaseString]) return;
     [NSUserDefaults.standardUserDefaults setObject:raw forKey:@"VT14.Game.SoundURL"];
-    NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' src='%@' frameborder='0' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe></body></html>",embed];
-    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:embed]];
+    self.soundCard.hidden=NO;
+    [self.soundPlayer loadRequest:[NSURLRequest requestWithURL:embedURL cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:20]];
+}
+- (void)closeMedia {
+    [self.soundPlayer stopLoading];
+    [self.soundPlayer loadHTMLString:@"<html><body style='background:#fff'></body></html>" baseURL:nil];
+    self.soundCard.hidden=YES;
+}
+- (void)closeText {
+    [self.textGradient removeFromSuperlayer]; self.textGradient=nil;
+    self.textWindow.hidden=YES; self.textWindow.rootViewController=nil; self.textWindow=nil;
+    self.gameText=nil; self.textCloseButton=nil;
+}
+- (void)dragText:(UIPanGestureRecognizer *)gesture {
+    if(!self.gameText || !self.textWindow) return;
+    CGPoint delta=[gesture translationInView:self.textWindow];
+    CGPoint center=self.gameText.center; center.x+=delta.x; center.y+=delta.y;
+    CGSize size=self.gameText.bounds.size; CGRect safe=UIEdgeInsetsInsetRect(self.textWindow.bounds,self.textWindow.safeAreaInsets);
+    center.x=MAX(CGRectGetMinX(safe)+size.width/2,MIN(center.x,CGRectGetMaxX(safe)-size.width/2));
+    center.y=MAX(CGRectGetMinY(safe)+size.height/2,MIN(center.y,CGRectGetMaxY(safe)-size.height/2));
+    self.gameText.center=center; [gesture setTranslation:CGPointZero inView:self.textWindow];
+    if(gesture.state==UIGestureRecognizerStateEnded) {
+        NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+        [d setFloat:center.x forKey:@"VT14.Game.TextCenterX"]; [d setFloat:center.y forKey:@"VT14.Game.TextCenterY"];
+    }
 }
 - (void)open {
     if(self.window) { self.window.hidden=NO; return; }
@@ -3827,6 +4144,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
     CGFloat y=8;
 
+    [self label:@"Toque responsivo · sem atraso em UIScrollView" y:y parent:content]; y+=25;
+    UISwitch *touch=[UISwitch new]; touch.frame=CGRectMake(220,y,50,30); touch.on=P14TouchTuningEnabled(); [touch addTarget:self action:@selector(touchChanged:) forControlEvents:UIControlEventValueChanged]; [content addSubview:touch]; y+=40;
     [self label:@"Qualidade gráfica" y:y parent:content]; y+=26;
     UISegmentedControl *quality=[self segments:@[@"LOW",@"HIGH"] y:y parent:content action:@selector(qualityChanged:)];
     quality.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Quality"]; y+=42;
@@ -3841,7 +4160,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     [fps addTarget:self action:@selector(maxFPSChanged:) forControlEvents:UIControlEventValueChanged]; [content addSubview:fps]; y+=42;
 
     [self label:@"Resolução esticada" y:y parent:content]; y+=26;
-    UISegmentedControl *res=[self segments:@[@"Off",@"4:3",@"150×1080",@"100×180",@"60×1080"] y:y parent:content action:@selector(resolutionChanged:)];
+    UISegmentedControl *res=[self segments:@[@"Off",@"4:3",@"16:9",@"19.5:9",@"21:9"] y:y parent:content action:@selector(resolutionChanged:)];
     res.selectedSegmentIndex=[d integerForKey:@"VT14.Game.Resolution"]; y+=42;
     [self label:@"Intensidade do esticamento" y:y parent:content]; y+=24;
     [self slider:0 max:100 value:[d floatForKey:@"VT14.Game.Stretch"] y:y parent:content action:@selector(stretchChanged:)]; y+=42;
@@ -3892,26 +4211,35 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     self.soundCard=[[UIView alloc] initWithFrame:CGRectMake(12,y,266,166)]; self.soundCard.backgroundColor=UIColor.whiteColor; self.soundCard.layer.cornerRadius=8;
     [content addSubview:self.soundCard];
     self.soundPlayer=[[WKWebView alloc] initWithFrame:self.soundCard.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
-    [self.soundCard addSubview:self.soundPlayer]; y+=174;
+    [self.soundCard addSubview:self.soundPlayer];
+    UIButton *mediaClose=[UIButton buttonWithType:UIButtonTypeSystem]; mediaClose.frame=CGRectMake(226,4,34,30); [mediaClose setTitle:@"×" forState:UIControlStateNormal]; mediaClose.titleLabel.font=[UIFont systemFontOfSize:25 weight:UIFontWeightBold]; [mediaClose setTitleColor:UIColor.blackColor forState:UIControlStateNormal]; [mediaClose addTarget:self action:@selector(closeMedia) forControlEvents:UIControlEventTouchUpInside]; [self.soundCard addSubview:mediaClose]; self.mediaCloseButton=mediaClose;
+    y+=174;
     content.frame=CGRectMake(0,0,w,y+12); self.scroll.contentSize=content.bounds.size;
     [self applyTextStyle];
 }
 - (void)close {
     [self.window resignKeyWindow]; self.window.hidden=YES; self.window.rootViewController=nil; self.window=nil;
 }
-- (void)qualityChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"]; }
-- (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; }
+- (void)qualityChanged:(UISegmentedControl *)s {
+    [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"];
+    P14ApplyRuntimeGameTuning();
+    NSLog(@"[P14Menu] Perfil gráfico %@ aplicado às superfícies Metal detectadas.",s.selectedSegmentIndex==0?@"LOW (72%)":@"HIGH (100%)");
+}
+- (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; P14ApplyRuntimeGameTuning(); }
 - (void)maxFPSChanged:(UISwitch *)s {
     [NSUserDefaults.standardUserDefaults setBool:s.on forKey:@"VT14.Game.MaxFPS"];
+    P14ApplyRuntimeGameTuning();
     NSInteger hz=UIScreen.mainScreen.maximumFramesPerSecond;
-    NSString *msg=s.on?(hz>=120?@"Solicitação de 120 Hz salva. O jogo precisa aceitar ProMotion.":@"Este dispositivo/tela informa limite inferior a 120 Hz."):@"Limite máximo desativado.";
+    BOOL plistAllows=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CADisableMinimumFrameDurationOnPhone"] ? [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CADisableMinimumFrameDurationOnPhone"] boolValue] : NO;
+    NSString *msg=s.on?(hz<120?@"Este dispositivo/tela não informa suporte a 120 Hz.":(plistAllows?@"Pedido de até 120 Hz aplicado aos CADisplayLinks detectados. O jogo e o iOS ainda controlam o FPS real.":@"Pedido de 120 Hz enviado aos CADisplayLinks. Para liberar acima de 60 Hz, o Info.plist do jogo precisa conter CADisableMinimumFrameDurationOnPhone = YES.")):@"Limite máximo desativado.";
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Performance" message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     UIViewController *host=self.messageField.window.rootViewController;
     if(host && !host.presentedViewController) [host presentViewController:a animated:YES completion:nil];
 }
-- (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; }
-- (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; }
+- (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; P14ApplyRuntimeGameTuning(); }
+- (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; P14ApplyRuntimeGameTuning(); }
+- (void)touchChanged:(UISwitch *)s { [NSUserDefaults.standardUserDefaults setBool:s.on forKey:@"VT14.Game.TouchResponsive"]; P14ApplyRuntimeGameTuning(); }
 - (void)textChanged:(UITextField *)f { if(f.text.length>200) f.text=[f.text substringToIndex:200]; [NSUserDefaults.standardUserDefaults setObject:f.text?:@"" forKey:@"VT14.Game.Text"]; }
 - (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
     return f!=self.messageField || (f.text.length-r.length+s.length)<=200;
@@ -3974,9 +4302,13 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
         self.gameText.minimumScaleFactor=0.35;
         self.gameText.layer.zPosition=1002;
         [vc.view addSubview:self.gameText];
+        UIPanGestureRecognizer *move=[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragText:)]; [self.gameText addGestureRecognizer:move]; self.gameText.userInteractionEnabled=YES;
+        UIButton *close=[UIButton buttonWithType:UIButtonTypeSystem]; close.frame=CGRectMake(b.size.width-64,44,52,32); close.backgroundColor=[UIColor colorWithWhite:0 alpha:0.55]; close.layer.cornerRadius=8; [close setTitle:@"Fechar" forState:UIControlStateNormal]; [close setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; [close addTarget:self action:@selector(closeText) forControlEvents:UIControlEventTouchUpInside]; [vc.view addSubview:close]; self.textCloseButton=close;
         [P14EmbeddedWindows() addObject:self.textWindow];
     }
     self.textWindow.hidden=NO;
+    CGFloat savedX=[NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.TextCenterX"], savedY=[NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.TextCenterY"];
+    if(savedX>0 && savedY>0) self.gameText.center=CGPointMake(MIN(self.textWindow.bounds.size.width-12,MAX(12,savedX)),MIN(self.textWindow.bounds.size.height-40,MAX(40,savedY)));
     [self.textWindow setNeedsLayout];
     [self.textWindow layoutIfNeeded];
     [self.textWindow.rootViewController.view bringSubviewToFront:self.gameText];
@@ -3988,7 +4320,9 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     [NSUserDefaults.standardUserDefaults setObject:url forKey:@"VT14.Game.SoundURL"];
     NSString *escaped=[url stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
     NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' scrolling='no' frameborder='0' allow='autoplay' src='https://w.soundcloud.com/player/?url=%@&color=%%23a970ff&auto_play=false'></iframe></body></html>",escaped];
-    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:@"https://w.soundcloud.com"]];
+    self.soundCard.hidden=NO;
+    NSURL *playerURL=[NSURL URLWithString:[NSString stringWithFormat:@"https://w.soundcloud.com/player/?url=%@&color=%%23a970ff&auto_play=false",escaped]];
+    if(playerURL) [self.soundPlayer loadRequest:[NSURLRequest requestWithURL:playerURL cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:20]];
 }
 @end
 
@@ -4953,6 +5287,7 @@ __attribute__((constructor))
 static void P14Init(void) {
     // UIKit and diagnostics run after process startup on the main queue.
     dispatch_async(dispatch_get_main_queue(), ^{
+        P14InstallRuntimeGameTuningHooks();
         NSLog(@"[P14Menu] v%@ %@ UUID %@ %@", P14BuildVersion, P14Commit, P14LoadedIdentity(), P14LoadedImages());
         [P14Menu bootAttempt:0];
 
@@ -4981,6 +5316,7 @@ static void P14Init(void) {
             // Reaplica imediatamente e após pequenos atrasos para
             // acompanhar reconstruções de UI feitas pelo app.
             P14ReapplyAll();
+            P14ApplyRuntimeGameTuning();
 
             NSArray<NSNumber *> *delays =
                 @[@0.2, @0.6, @1.5];
