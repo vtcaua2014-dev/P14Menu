@@ -3709,6 +3709,10 @@ static IMP P14OriginalViewDidMoveToWindow = NULL;
 static char P14OriginalDrawableSizeKey;
 static char P14OriginalLayerFiltersKey;
 static char P14OriginalScrollDelayKey;
+static char P14OriginalMultipleTouchKey;
+static char P14OriginalExclusiveTouchKey;
+static char P14OriginalGestureDelayBeganKey;
+static char P14OriginalGestureDelayEndedKey;
 static char P14OriginalDisplayRangeKey;
 static char P14OriginalDisplayFPSKey;
 static NSHashTable<CADisplayLink *> *P14TrackedDisplayLinks;
@@ -3852,8 +3856,12 @@ static void P14ApplyTouchToViewTree(UIView *root) {
     while(stack.count) {
         UIView *view=stack.lastObject; [stack removeLastObject];
         if(P14TouchTuningEnabled()) {
-            // Permite receber contatos paralelos e evita exclusividade artificial
-            // introduzida por views UIKit no caminho de entrada do jogo.
+            // Guarda os valores do jogo uma vez para que desativar o ajuste
+            // restaure exatamente o comportamento anterior.
+            if(!objc_getAssociatedObject(view,&P14OriginalMultipleTouchKey))
+                objc_setAssociatedObject(view,&P14OriginalMultipleTouchKey,@(view.multipleTouchEnabled),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if(!objc_getAssociatedObject(view,&P14OriginalExclusiveTouchKey))
+                objc_setAssociatedObject(view,&P14OriginalExclusiveTouchKey,@(view.exclusiveTouch),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             view.multipleTouchEnabled=YES;
             view.exclusiveTouch=NO;
             if([view isKindOfClass:UIScrollView.class]) {
@@ -3867,10 +3875,24 @@ static void P14ApplyTouchToViewTree(UIView *root) {
                 scroll.canCancelContentTouches=YES;
             }
             for(UIGestureRecognizer *gesture in view.gestureRecognizers) {
+                if(!objc_getAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey))
+                    objc_setAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey,@(gesture.delaysTouchesBegan),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                if(!objc_getAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey))
+                    objc_setAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey,@(gesture.delaysTouchesEnded),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 gesture.delaysTouchesBegan=NO;
                 gesture.delaysTouchesEnded=NO;
             }
         } else {
+            NSNumber *multi=objc_getAssociatedObject(view,&P14OriginalMultipleTouchKey);
+            NSNumber *exclusive=objc_getAssociatedObject(view,&P14OriginalExclusiveTouchKey);
+            if(multi) view.multipleTouchEnabled=multi.boolValue;
+            if(exclusive) view.exclusiveTouch=exclusive.boolValue;
+            for(UIGestureRecognizer *gesture in view.gestureRecognizers) {
+                NSNumber *began=objc_getAssociatedObject(gesture,&P14OriginalGestureDelayBeganKey);
+                NSNumber *ended=objc_getAssociatedObject(gesture,&P14OriginalGestureDelayEndedKey);
+                if(began) gesture.delaysTouchesBegan=began.boolValue;
+                if(ended) gesture.delaysTouchesEnded=ended.boolValue;
+            }
             if([view isKindOfClass:UIScrollView.class]) {
                 UIScrollView *scroll=(UIScrollView *)view;
                 NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
