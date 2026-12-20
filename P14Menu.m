@@ -3748,7 +3748,14 @@ static CGSize P14AdjustedDrawableSize(CAMetalLayer *layer, CGSize requested) {
 static void P14ApplyMetalLayer(CAMetalLayer *layer) {
     if(!layer || !P14OriginalMetalSetDrawableSize) return;
     NSValue *saved=objc_getAssociatedObject(layer,&P14OriginalDrawableSizeKey);
-    if(!saved) return;
+    // Camadas que já existiam antes da instalação dos hooks não passaram
+    // pelo setter interceptado. Captura o drawable atual como baseline.
+    if(!saved) {
+        CGSize current=layer.drawableSize;
+        if(current.width<=0 || current.height<=0) return;
+        saved=[NSValue valueWithCGSize:current];
+        objc_setAssociatedObject(layer,&P14OriginalDrawableSizeKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     CGSize original=saved.CGSizeValue;
     CGSize adjusted=P14AdjustedDrawableSize(layer,original);
     ((void(*)(id,SEL,CGSize))P14OriginalMetalSetDrawableSize)(layer,@selector(setDrawableSize:),adjusted);
@@ -3833,26 +3840,48 @@ static void P14ApplyTrackedDisplayLinks(void) {
         }
     }
 }
+static void P14ApplyTouchToViewTree(UIView *root) {
+    if(!root) return;
+    NSMutableArray<UIView *> *stack=[NSMutableArray arrayWithObject:root];
+    while(stack.count) {
+        UIView *view=stack.lastObject; [stack removeLastObject];
+        if(P14TouchTuningEnabled()) {
+            // Permite receber contatos paralelos e evita exclusividade artificial
+            // introduzida por views UIKit no caminho de entrada do jogo.
+            view.multipleTouchEnabled=YES;
+            view.exclusiveTouch=NO;
+            if([view isKindOfClass:UIScrollView.class]) {
+                UIScrollView *scroll=(UIScrollView *)view;
+                NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
+                if(!saved) {
+                    saved=@(scroll.delaysContentTouches);
+                    objc_setAssociatedObject(scroll,&P14OriginalScrollDelayKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                scroll.delaysContentTouches=NO;
+                scroll.canCancelContentTouches=YES;
+            }
+            for(UIGestureRecognizer *gesture in view.gestureRecognizers) {
+                gesture.delaysTouchesBegan=NO;
+                gesture.delaysTouchesEnded=NO;
+            }
+        } else {
+            if([view isKindOfClass:UIScrollView.class]) {
+                UIScrollView *scroll=(UIScrollView *)view;
+                NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
+                if(saved) scroll.delaysContentTouches=saved.boolValue;
+            }
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+}
 static void P14ApplyRuntimeGameTuning(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         P14ApplyTrackedDisplayLinks();
-        for(UIWindow *window in UIApplication.sharedApplication.windows) {
-            if(!P14GameWindow(window)) continue;
+        for(UIWindow *window in P14AllWindows()) {
+            if(!P14GameWindow(window) || [P14EmbeddedWindows() containsObject:window]) continue;
             P14ApplySaturationToWindow(window);
             P14ApplyMetalLayersInView(window);
-            if(P14TouchTuningEnabled()) {
-                NSMutableArray<UIView *> *stack=[NSMutableArray arrayWithObject:window];
-                while(stack.count) {
-                    UIView *view=stack.lastObject; [stack removeLastObject];
-                    if([view isKindOfClass:UIScrollView.class]) {
-                        UIScrollView *scroll=(UIScrollView *)view;
-                        NSNumber *saved=objc_getAssociatedObject(scroll,&P14OriginalScrollDelayKey);
-                        if(!saved) { saved=@(scroll.delaysContentTouches); objc_setAssociatedObject(scroll,&P14OriginalScrollDelayKey,saved,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-                        scroll.delaysContentTouches=P14TouchTuningEnabled()?NO:saved.boolValue;
-                    }
-                    [stack addObjectsFromArray:view.subviews];
-                }
-            }
+            P14ApplyTouchToViewTree(window);
         }
     });
 }
@@ -3893,6 +3922,21 @@ static void P14HookScrollSetDelay(UIScrollView *scroll, SEL command, BOOL delaye
     BOOL shouldDelay=P14TouchTuningEnabled() ? NO : delayed;
     if(P14OriginalScrollSetDelay) ((void(*)(id,SEL,BOOL))P14OriginalScrollSetDelay)(scroll,command,shouldDelay);
 }
+static void P14HookViewDidMoveToWindow(UIView *view, SEL command) {
+    static IMP original=NULL;
+    if(!original) {
+        Method method=class_getInstanceMethod(UIView.class,@selector(didMoveToWindow));
+        original=method_getImplementation(method);
+    }
+    ((void(*)(id,SEL))original)(view,command);
+    UIWindow *window=view.window;
+    if(window && P14GameWindow(window) && ![P14EmbeddedWindows() containsObject:window]) {
+        // Coalesce layer/view discovery; never walk the hierarchy on a render thread.
+        static CFTimeInterval last=0;
+        CFTimeInterval now=CACurrentMediaTime();
+        if(now-last>0.08) { last=now; P14ApplyRuntimeGameTuning(); }
+    }
+}
 static void P14InstallRuntimeGameTuningHooks(void) {
     if(P14RuntimeHooksInstalled) return;
     P14RuntimeHooksInstalled=YES;
@@ -3907,6 +3951,8 @@ static void P14InstallRuntimeGameTuningHooks(void) {
     if(add) P14OriginalDisplayLinkAddToRunLoop=method_setImplementation(add,(IMP)P14HookDisplayLinkAdd);
     Method delay=class_getInstanceMethod(UIScrollView.class,@selector(setDelaysContentTouches:));
     if(delay) P14OriginalScrollSetDelay=method_setImplementation(delay,(IMP)P14HookScrollSetDelay);
+    Method moved=class_getInstanceMethod(UIView.class,@selector(didMoveToWindow));
+    if(moved) method_setImplementation(moved,(IMP)P14HookViewDidMoveToWindow);
     P14ApplyRuntimeGameTuning();
 }
 
@@ -4151,7 +4197,11 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 - (void)close {
     [self.window resignKeyWindow]; self.window.hidden=YES; self.window.rootViewController=nil; self.window=nil;
 }
-- (void)qualityChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"]; P14ApplyRuntimeGameTuning(); }
+- (void)qualityChanged:(UISegmentedControl *)s {
+    [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"];
+    P14ApplyRuntimeGameTuning();
+    NSLog(@"[P14Menu] Perfil gráfico %@ aplicado às superfícies Metal detectadas.",s.selectedSegmentIndex==0?@"LOW (72%)":@"HIGH (100%)");
+}
 - (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; P14ApplyRuntimeGameTuning(); }
 - (void)maxFPSChanged:(UISwitch *)s {
     [NSUserDefaults.standardUserDefaults setBool:s.on forKey:@"VT14.Game.MaxFPS"];
