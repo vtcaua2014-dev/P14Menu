@@ -3705,6 +3705,7 @@ static IMP P14OriginalDisplayLinkSetRange = NULL;
 static IMP P14OriginalDisplayLinkSetFPS = NULL;
 static IMP P14OriginalDisplayLinkAddToRunLoop = NULL;
 static IMP P14OriginalScrollSetDelay = NULL;
+static IMP P14OriginalViewDidMoveToWindow = NULL;
 static char P14OriginalDrawableSizeKey;
 static char P14OriginalLayerFiltersKey;
 static char P14OriginalScrollDelayKey;
@@ -3923,12 +3924,7 @@ static void P14HookScrollSetDelay(UIScrollView *scroll, SEL command, BOOL delaye
     if(P14OriginalScrollSetDelay) ((void(*)(id,SEL,BOOL))P14OriginalScrollSetDelay)(scroll,command,shouldDelay);
 }
 static void P14HookViewDidMoveToWindow(UIView *view, SEL command) {
-    static IMP original=NULL;
-    if(!original) {
-        Method method=class_getInstanceMethod(UIView.class,@selector(didMoveToWindow));
-        original=method_getImplementation(method);
-    }
-    ((void(*)(id,SEL))original)(view,command);
+    if(P14OriginalViewDidMoveToWindow) ((void(*)(id,SEL))P14OriginalViewDidMoveToWindow)(view,command);
     UIWindow *window=view.window;
     if(window && P14GameWindow(window) && ![P14EmbeddedWindows() containsObject:window]) {
         // Coalesce layer/view discovery; never walk the hierarchy on a render thread.
@@ -3952,7 +3948,7 @@ static void P14InstallRuntimeGameTuningHooks(void) {
     Method delay=class_getInstanceMethod(UIScrollView.class,@selector(setDelaysContentTouches:));
     if(delay) P14OriginalScrollSetDelay=method_setImplementation(delay,(IMP)P14HookScrollSetDelay);
     Method moved=class_getInstanceMethod(UIView.class,@selector(didMoveToWindow));
-    if(moved) method_setImplementation(moved,(IMP)P14HookViewDidMoveToWindow);
+    if(moved) P14OriginalViewDidMoveToWindow=method_setImplementation(moved,(IMP)P14HookViewDidMoveToWindow);
     P14ApplyRuntimeGameTuning();
 }
 
