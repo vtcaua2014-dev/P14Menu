@@ -3708,6 +3708,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 @property(nonatomic,strong) WKWebView *soundPlayer;
 @property(nonatomic,strong) UIView *soundCard;
 @property(nonatomic,strong) CAGradientLayer *textGradient;
+@property(nonatomic,strong) UIButton *textCloseButton;
+@property(nonatomic,strong) UIButton *mediaCloseButton;
 + (instancetype)shared;
 - (void)open;
 - (void)close;
@@ -3769,7 +3771,9 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)]; self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor; self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole o link da faixa / playlist / vídeo"; self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [parent addSubview:self.soundField]; y+=44;
     UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(14,y,286,36); [play setTitle:@"Carregar player" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSelectedMedia) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:play]; y+=42;
     UIView *card=[[UIView alloc] initWithFrame:CGRectMake(12,y,290,166)]; card.backgroundColor=UIColor.whiteColor; card.layer.cornerRadius=8; [parent addSubview:card]; self.soundCard=card;
-    self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer]; y+=176;
+    self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer];
+    UIButton *mediaClose=[UIButton buttonWithType:UIButtonTypeSystem]; mediaClose.frame=CGRectMake(250,4,34,30); [mediaClose setTitle:@"×" forState:UIControlStateNormal]; mediaClose.titleLabel.font=[UIFont systemFontOfSize:25 weight:UIFontWeightBold]; [mediaClose setTitleColor:UIColor.blackColor forState:UIControlStateNormal]; [mediaClose addTarget:self action:@selector(closeMedia) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:mediaClose]; self.mediaCloseButton=mediaClose;
+    y+=176;
     return y;
 }
 - (void)inlineMarkChanged:(UISegmentedControl *)s {
@@ -3796,9 +3800,34 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
         if(video.length) embed=[NSString stringWithFormat:@"https://www.youtube.com/embed/%@",video];
     }
     if(!embed.length) { NSLog(@"[P14Menu] URL incompatível com o player selecionado"); return; }
+    NSURL *embedURL=[NSURL URLWithString:embed];
+    if(!embedURL || ![@[@"https"] containsObject:embedURL.scheme.lowercaseString]) return;
     [NSUserDefaults.standardUserDefaults setObject:raw forKey:@"VT14.Game.SoundURL"];
-    NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' src='%@' frameborder='0' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe></body></html>",embed];
-    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:embed]];
+    self.soundCard.hidden=NO;
+    [self.soundPlayer loadRequest:[NSURLRequest requestWithURL:embedURL cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:20]];
+}
+- (void)closeMedia {
+    [self.soundPlayer stopLoading];
+    [self.soundPlayer loadHTMLString:@"<html><body style='background:#fff'></body></html>" baseURL:nil];
+    self.soundCard.hidden=YES;
+}
+- (void)closeText {
+    [self.textGradient removeFromSuperlayer]; self.textGradient=nil;
+    self.textWindow.hidden=YES; self.textWindow.rootViewController=nil; self.textWindow=nil;
+    self.gameText=nil; self.textCloseButton=nil;
+}
+- (void)dragText:(UIPanGestureRecognizer *)gesture {
+    if(!self.gameText || !self.textWindow) return;
+    CGPoint delta=[gesture translationInView:self.textWindow];
+    CGPoint center=self.gameText.center; center.x+=delta.x; center.y+=delta.y;
+    CGSize size=self.gameText.bounds.size; CGRect safe=UIEdgeInsetsInsetRect(self.textWindow.bounds,self.textWindow.safeAreaInsets);
+    center.x=MAX(CGRectGetMinX(safe)+size.width/2,MIN(center.x,CGRectGetMaxX(safe)-size.width/2));
+    center.y=MAX(CGRectGetMinY(safe)+size.height/2,MIN(center.y,CGRectGetMaxY(safe)-size.height/2));
+    self.gameText.center=center; [gesture setTranslation:CGPointZero inView:self.textWindow];
+    if(gesture.state==UIGestureRecognizerStateEnded) {
+        NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
+        [d setFloat:center.x forKey:@"VT14.Game.TextCenterX"]; [d setFloat:center.y forKey:@"VT14.Game.TextCenterY"];
+    }
 }
 - (void)open {
     if(self.window) { self.window.hidden=NO; return; }
@@ -3892,7 +3921,9 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     self.soundCard=[[UIView alloc] initWithFrame:CGRectMake(12,y,266,166)]; self.soundCard.backgroundColor=UIColor.whiteColor; self.soundCard.layer.cornerRadius=8;
     [content addSubview:self.soundCard];
     self.soundPlayer=[[WKWebView alloc] initWithFrame:self.soundCard.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
-    [self.soundCard addSubview:self.soundPlayer]; y+=174;
+    [self.soundCard addSubview:self.soundPlayer];
+    UIButton *mediaClose=[UIButton buttonWithType:UIButtonTypeSystem]; mediaClose.frame=CGRectMake(226,4,34,30); [mediaClose setTitle:@"×" forState:UIControlStateNormal]; mediaClose.titleLabel.font=[UIFont systemFontOfSize:25 weight:UIFontWeightBold]; [mediaClose setTitleColor:UIColor.blackColor forState:UIControlStateNormal]; [mediaClose addTarget:self action:@selector(closeMedia) forControlEvents:UIControlEventTouchUpInside]; [self.soundCard addSubview:mediaClose]; self.mediaCloseButton=mediaClose;
+    y+=174;
     content.frame=CGRectMake(0,0,w,y+12); self.scroll.contentSize=content.bounds.size;
     [self applyTextStyle];
 }
@@ -3974,9 +4005,13 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
         self.gameText.minimumScaleFactor=0.35;
         self.gameText.layer.zPosition=1002;
         [vc.view addSubview:self.gameText];
+        UIPanGestureRecognizer *move=[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragText:)]; [self.gameText addGestureRecognizer:move]; self.gameText.userInteractionEnabled=YES;
+        UIButton *close=[UIButton buttonWithType:UIButtonTypeSystem]; close.frame=CGRectMake(b.size.width-64,44,52,32); close.backgroundColor=[UIColor colorWithWhite:0 alpha:0.55]; close.layer.cornerRadius=8; [close setTitle:@"Fechar" forState:UIControlStateNormal]; [close setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; [close addTarget:self action:@selector(closeText) forControlEvents:UIControlEventTouchUpInside]; [vc.view addSubview:close]; self.textCloseButton=close;
         [P14EmbeddedWindows() addObject:self.textWindow];
     }
     self.textWindow.hidden=NO;
+    CGFloat savedX=[NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.TextCenterX"], savedY=[NSUserDefaults.standardUserDefaults floatForKey:@"VT14.Game.TextCenterY"];
+    if(savedX>0 && savedY>0) self.gameText.center=CGPointMake(MIN(self.textWindow.bounds.size.width-12,MAX(12,savedX)),MIN(self.textWindow.bounds.size.height-40,MAX(40,savedY)));
     [self.textWindow setNeedsLayout];
     [self.textWindow layoutIfNeeded];
     [self.textWindow.rootViewController.view bringSubviewToFront:self.gameText];
@@ -3988,7 +4023,9 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     [NSUserDefaults.standardUserDefaults setObject:url forKey:@"VT14.Game.SoundURL"];
     NSString *escaped=[url stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
     NSString *html=[NSString stringWithFormat:@"<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#fff'><iframe width='100%%' height='166' scrolling='no' frameborder='0' allow='autoplay' src='https://w.soundcloud.com/player/?url=%@&color=%%23a970ff&auto_play=false'></iframe></body></html>",escaped];
-    [self.soundPlayer loadHTMLString:html baseURL:[NSURL URLWithString:@"https://w.soundcloud.com"]];
+    self.soundCard.hidden=NO;
+    NSURL *playerURL=[NSURL URLWithString:[NSString stringWithFormat:@"https://w.soundcloud.com/player/?url=%@&color=%%23a970ff&auto_play=false",escaped]];
+    if(playerURL) [self.soundPlayer loadRequest:[NSURLRequest requestWithURL:playerURL cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:20]];
 }
 @end
 
