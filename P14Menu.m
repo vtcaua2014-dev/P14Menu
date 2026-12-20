@@ -3741,9 +3741,9 @@ static CGSize P14AdjustedDrawableSize(CAMetalLayer *layer, CGSize requested) {
     CGFloat area=requested.width*requested.height*scale*scale;
     CGFloat width=sqrt(area*ratio);
     CGFloat height=sqrt(area/ratio);
-    CGSize maximum=layer.maximumDrawableSize;
-    if(maximum.width>0 && width>maximum.width) { CGFloat f=maximum.width/width; width*=f; height*=f; }
-    if(maximum.height>0 && height>maximum.height) { CGFloat f=maximum.height/height; width*=f; height*=f; }
+    // CAMetalLayer não expõe maximumDrawableSize no SDK público.
+    // O drawable é limitado pelo tamanho solicitado e pelo sistema; não
+    // consultamos seletores privados adicionais no caminho de renderização.
     return CGSizeMake(MAX(1,round(width)),MAX(1,round(height)));
 }
 static void P14ApplyMetalLayer(CAMetalLayer *layer) {
