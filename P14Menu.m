@@ -4193,19 +4193,32 @@ static P14Menu *gMenu;
 - (void)resetIconIdleTimer {
     if (!self.icon) return;
 
+    // Every tap or drag interaction restores the handle immediately and
+    // invalidates the previous idle callback.
     NSUInteger generation = ++self.iconIdleGeneration;
-    [UIView animateWithDuration:0.20 animations:^{
+    [UIView animateWithDuration:0.18
+                          delay:0
+                        options:UIViewAnimationOptionBeginFromCurrentState |
+                                UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
         self.icon.alpha = 1.0;
-    }];
+    } completion:nil];
 
     __weak P14Menu *weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * 60 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         P14Menu *strongSelf = weakSelf;
-        if (!strongSelf || !strongSelf.icon || strongSelf.iconIdleGeneration != generation) return;
-        [UIView animateWithDuration:0.25 animations:^{
+        if (!strongSelf || !strongSelf.icon ||
+            strongSelf.iconIdleGeneration != generation) return;
+
+        // 0.25 alpha means 75% transparent after five minutes without input.
+        [UIView animateWithDuration:0.30
+                              delay:0
+                            options:UIViewAnimationOptionBeginFromCurrentState |
+                                    UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
             strongSelf.icon.alpha = 0.25;
-        }];
+        } completion:nil];
     });
 }
 
