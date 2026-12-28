@@ -4013,6 +4013,8 @@ __attribute__((objc_runtime_name("VT14V1_P14Menu")))
 
 @property (nonatomic, assign) BOOL panelVisible;
 @property (nonatomic, assign) BOOL isBooting;
+@property (nonatomic, assign) NSUInteger iconIdleGeneration;
+- (void)resetIconIdleTimer;
 
 @end
 
@@ -4185,6 +4187,26 @@ static P14Menu *gMenu;
     versionTag.textColor=UIColor.whiteColor; versionTag.backgroundColor=P14Accent();
     [self.icon addSubview:versionTag];
     [self.view addSubview:self.icon];
+    [self resetIconIdleTimer];
+}
+
+- (void)resetIconIdleTimer {
+    if (!self.icon) return;
+
+    NSUInteger generation = ++self.iconIdleGeneration;
+    [UIView animateWithDuration:0.20 animations:^{
+        self.icon.alpha = 1.0;
+    }];
+
+    __weak P14Menu *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        P14Menu *strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.icon || strongSelf.iconIdleGeneration != generation) return;
+        [UIView animateWithDuration:0.25 animations:^{
+            strongSelf.icon.alpha = 0.25;
+        }];
+    });
 }
 
 - (CGRect)restoredIconFrame {
@@ -4239,6 +4261,11 @@ static P14Menu *gMenu;
 }
 
 - (void)panIcon:(UIPanGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateBegan ||
+        gesture.state == UIGestureRecognizerStateChanged) {
+        [self resetIconIdleTimer];
+    }
+
     UIView *view = gesture.view;
 
     CGPoint translation = [gesture translationInView:self.view];
@@ -4257,6 +4284,7 @@ static P14Menu *gMenu;
 }
 
 - (void)tapIcon {
+    [self resetIconIdleTimer];
     self.panelVisible = !self.panelVisible;
 
     [self updatePanelVisibilityAnimated:YES];
