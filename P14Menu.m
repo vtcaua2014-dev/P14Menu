@@ -4357,7 +4357,7 @@ static P14Menu *gMenu;
 
 - (void)buildPanel {
     CGFloat w = P14PanelWidth;
-    self.panel = [[UIVisualEffectView alloc] initWithEffect:P14AdaptiveGlassEffect(YES)];
+    self.panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
     self.panel.bounds = CGRectMake(0, 0, w, 500);
     self.panel.hidden = YES;
     self.panel.layer.cornerRadius = 20;
