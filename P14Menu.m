@@ -975,10 +975,27 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatDigits")))
 // restrained dark blur fallback rather than a fake Liquid Glass implementation.
 static UIVisualEffect *P14AdaptiveGlassEffect(BOOL interactive) {
     if (@available(iOS 26.0, *)) {
-        UIGlassEffect *glass = [[UIGlassEffect alloc] initWithStyle:UIGlassEffectStyleRegular];
-        glass.interactive = interactive;
-        glass.tintColor = [UIColor colorWithRed:0.10 green:0.72 blue:0.88 alpha:0.18];
-        return glass;
+        // Resolve the public UIKit class at runtime so the dylib can still be
+        // built with older SDK toolchains while using native Liquid Glass
+        // whenever the host OS exposes it.
+        Class glassClass = NSClassFromString(@"UIGlassEffect");
+        SEL initializer = NSSelectorFromString(@"initWithStyle:");
+        if (glassClass && [glassClass instancesRespondToSelector:initializer]) {
+            id allocated = [glassClass alloc];
+            id glass = ((id (*)(id, SEL, NSInteger))objc_msgSend)(allocated, initializer, 0);
+            if (glass) {
+                SEL interactiveSetter = NSSelectorFromString(@"setInteractive:");
+                if ([glass respondsToSelector:interactiveSetter]) {
+                    ((void (*)(id, SEL, BOOL))objc_msgSend)(glass, interactiveSetter, interactive);
+                }
+                SEL tintSetter = NSSelectorFromString(@"setTintColor:");
+                if ([glass respondsToSelector:tintSetter]) {
+                    ((void (*)(id, SEL, id))objc_msgSend)(glass, tintSetter,
+                        [UIColor colorWithRed:0.10 green:0.72 blue:0.88 alpha:0.18]);
+                }
+                return (UIVisualEffect *)glass;
+            }
+        }
     }
     if (@available(iOS 13.0, *)) return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark];
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
