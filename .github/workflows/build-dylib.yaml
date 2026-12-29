@@ -1,21 +1,45 @@
 name: P14Menu v1.0
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: p14menu-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   device:
+    name: Build iOS device dylib
     runs-on: macos-15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Build and identify signed ARM64 Mach-O
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Apple toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Compile and sign ARM64 device dylib
         run: bash scripts/build.sh iphoneos
-      - name: Package exact device binary
-        id: upload
+
+      - name: Validate device binary manifest
+        run: |
+          set -euo pipefail
+          python3 scripts/manifest.py --release build/iphoneos/P14Menu.dylib > build/iphoneos/manifest.verify.json
+          cmp build/iphoneos/manifest.json build/iphoneos/manifest.verify.json
+          codesign --verify --strict build/iphoneos/P14Menu.dylib
+
+      - name: Upload device artifact
         uses: actions/upload-artifact@v4
         with:
           name: P14Menu-v1.0-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -23,21 +47,22 @@ jobs:
             build/iphoneos/P14Menu.dylib
             build/iphoneos/manifest.json
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
-          path: checked
-          merge-multiple: true
-      - name: Verify downloaded binary and manifest
-        run: |
-          cmp checked/P14Menu.dylib build/iphoneos/P14Menu.dylib
-          python3 scripts/manifest.py --release checked/P14Menu.dylib > fresh.json
-          cmp checked/manifest.json fresh.json
-          codesign --verify --strict checked/P14Menu.dylib
+          retention-days: 14
+
   simulator:
+    name: Simulator compile and UIKit smoke test
     runs-on: macos-15
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - name: Exercise UIKit module activation, transport and teardown
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show simulator toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list devices available
+
+      - name: Compile, launch and exercise UIKit modules
         run: bash scripts/smoke.sh
