@@ -971,6 +971,19 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatDigits")))
 
 @end
 
+// Native Liquid Glass is enabled only on iOS 26+. Earlier versions keep a
+// restrained dark blur fallback rather than a fake Liquid Glass implementation.
+static UIVisualEffect *P14AdaptiveGlassEffect(BOOL interactive) {
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *glass = [[UIGlassEffect alloc] initWithStyle:UIGlassEffectStyleRegular];
+        glass.interactive = interactive;
+        glass.tintColor = [UIColor colorWithRed:0.10 green:0.72 blue:0.88 alpha:0.18];
+        return glass;
+    }
+    if (@available(iOS 13.0, *)) return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark];
+    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+}
+
 __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
 @interface P14FloatCard : UIView
 @property (nonatomic) BOOL going;
@@ -980,6 +993,7 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
 @property (nonatomic) NSInteger fontIndex;
 @property (nonatomic) NSInteger backgroundIndex;
 @property (nonatomic, strong) P14FloatDigits *digits;
+@property (nonatomic, strong) UIVisualEffectView *glassBackground;
 @property(nonatomic) CGFloat faceOpacity;
 @property(nonatomic) BOOL showMilliseconds;
 @property (nonatomic, strong) UIButton *playBtn;
@@ -995,14 +1009,26 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
     self = [super initWithFrame:f];
     if (!self) return nil;
 
-    self.backgroundColor = [UIColor blackColor];
-    self.layer.cornerRadius = 10;
-    self.layer.borderWidth=0.5;
-    self.layer.borderColor=[UIColor colorWithWhite:1 alpha:0.22].CGColor;
-    self.layer.shadowColor = [UIColor blackColor].CGColor;
-    self.layer.shadowOpacity = 0.45;
-    self.layer.shadowRadius = 8;
-    self.layer.shadowOffset = CGSizeMake(0, 3);
+    self.backgroundColor = UIColor.clearColor;
+    self.layer.cornerRadius = 18;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 0.7;
+    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.24].CGColor;
+    self.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.layer.shadowOpacity = 0.42;
+    self.layer.shadowRadius = 16;
+    self.layer.shadowOffset = CGSizeMake(0, 6);
+    self.clipsToBounds = NO;
+
+    // Liquid Glass belongs to Floating Clock only.
+    self.glassBackground = [[UIVisualEffectView alloc] initWithEffect:P14AdaptiveGlassEffect(YES)];
+    self.glassBackground.frame = self.bounds;
+    self.glassBackground.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.glassBackground.layer.cornerRadius = 18;
+    self.glassBackground.layer.cornerCurve = kCACornerCurveContinuous;
+    self.glassBackground.clipsToBounds = YES;
+    [self addSubview:self.glassBackground];
+    self.glassBackground.contentView.backgroundColor = [UIColor colorWithWhite:0.035 alpha:0.16];
 
     self.digits =
         [[P14FloatDigits alloc] initWithFrame:CGRectMake(5, 1, 206, 44)];
@@ -1033,7 +1059,14 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
 
     self.link =
         [CADisplayLink displayLinkWithTarget:self selector:@selector(onFrame)];
-    self.link.preferredFramesPerSecond = 30;
+    // Prefer the maximum refresh cadence supported by the current display.
+    // This only affects this timer overlay; it does not lock the whole screen.
+    if (@available(iOS 15.0, *)) {
+        NSInteger maxFPS = MIN(120, MAX(30, UIScreen.mainScreen.maximumFramesPerSecond));
+        self.link.preferredFrameRateRange = CAFrameRateRangeMake(30, (float)maxFPS, (float)maxFPS);
+    } else {
+        self.link.preferredFramesPerSecond = 60;
+    }
     [self.link addToRunLoop:[NSRunLoop mainRunLoop]
                     forMode:NSRunLoopCommonModes];
 
@@ -4307,14 +4340,14 @@ static P14Menu *gMenu;
 
 - (void)buildPanel {
     CGFloat w = P14PanelWidth;
-    self.panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    self.panel = [[UIVisualEffectView alloc] initWithEffect:P14AdaptiveGlassEffect(YES)];
     self.panel.bounds = CGRectMake(0, 0, w, 500);
     self.panel.hidden = YES;
     self.panel.layer.cornerRadius = 20;
     self.panel.layer.cornerCurve = kCACornerCurveContinuous;
     self.panel.clipsToBounds = YES;
     UIView *body = self.panel.contentView;
-    body.backgroundColor = [UIColor colorWithWhite:0.055 alpha:0.95];
+    body.backgroundColor = [UIColor colorWithWhite:0.035 alpha:0.18];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(18, 13, w-72, 27)];
     title.text = @"P14Menu v1.0";
     title.textColor=UIColor.whiteColor;
