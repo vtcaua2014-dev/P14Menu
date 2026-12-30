@@ -462,6 +462,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 @property (nonatomic) CFTimeInterval lastTap;
 @property (nonatomic) CGFloat opacity;
 @property (nonatomic, assign) BOOL running;
+@property (nonatomic, assign) BOOL tucked;
 @property (nonatomic, assign) CFTimeInterval startTime;
 @property (nonatomic, assign) CFTimeInterval accumulated;
 @property (nonatomic, strong) NSArray<UIColor *> *palette;
@@ -2722,7 +2723,7 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
     [self.container addGestureRecognizer:doubleTap];
 
     UITapGestureRecognizer *singleTap =
-        [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapStartPause)];
+        [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onContainerTap)];
     singleTap.numberOfTapsRequired = 1;
     singleTap.delegate = self;
     singleTap.cancelsTouchesInView = NO;
@@ -3078,25 +3079,29 @@ __attribute__((objc_runtime_name("VT14V1_P14VTimerCard")))
 
 #pragma mark Arrastar
 
+- (void)onContainerTap {
+    if (self.tucked) { [self restoreFromEdge]; return; }
+    [self tapStartPause];
+}
+- (void)restoreFromEdge {
+    if (!self.tucked || !self.superview) return;
+    self.tucked=NO; UIView *host=self.superview;
+    CGPoint center=CGPointMake(CGRectGetMidX(host.bounds),MAX(self.bounds.size.height/2,MIN(CGRectGetMidY(host.bounds),CGRectGetHeight(host.bounds)-self.bounds.size.height/2)));
+    [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self.center=center; self.alpha=1.0; } completion:nil];
+}
 - (void)onPan:(UIPanGestureRecognizer *)gesture {
-    UIView *host = self.superview;
-    if (!host) return;
-
-    CGPoint translation = [gesture translationInView:host];
-    CGFloat halfWidth = self.bounds.size.width / 2.0;
-    CGFloat halfHeight = self.bounds.size.height / 2.0;
-    CGFloat x = self.center.x + translation.x;
-    CGFloat y = self.center.y + translation.y;
-
-    x = fmax(halfWidth, fmin(x, host.bounds.size.width - halfWidth));
-    y = fmax(halfHeight, fmin(y, host.bounds.size.height - halfHeight));
-
-    self.center = CGPointMake(x, y);
-    [gesture setTranslation:CGPointZero inView:host];
-
-    if (self.settingsPanel) {
-        [self.settingsPanel removeFromSuperview];
-        self.settingsPanel = nil;
+    UIView *host=self.superview; if(!host) return;
+    if(gesture.state==UIGestureRecognizerStateBegan && self.tucked){ [self restoreFromEdge]; [gesture setTranslation:CGPointZero inView:host]; return; }
+    CGPoint translation=[gesture translationInView:host];
+    CGFloat halfWidth=self.bounds.size.width/2.0, halfHeight=self.bounds.size.height/2.0;
+    CGFloat x=MAX(halfWidth,MIN(host.bounds.size.width-halfWidth,self.center.x+translation.x));
+    CGFloat y=MAX(halfHeight,MIN(host.bounds.size.height-halfHeight,self.center.y+translation.y));
+    self.center=CGPointMake(x,y); [gesture setTranslation:CGPointZero inView:host];
+    if(self.settingsPanel){ [self.settingsPanel removeFromSuperview]; self.settingsPanel=nil; }
+    if(gesture.state==UIGestureRecognizerStateEnded || gesture.state==UIGestureRecognizerStateCancelled){
+        CGRect safe=UIEdgeInsetsInsetRect(host.bounds,host.safeAreaInsets);
+        BOOL left=CGRectGetMinX(self.frame)<=CGRectGetMinX(safe)+24, right=CGRectGetMaxX(self.frame)>=CGRectGetMaxX(safe)-24;
+        if(left||right){ self.tucked=YES; CGFloat tx=left?CGRectGetMinX(safe)+18-CGRectGetWidth(self.frame):CGRectGetMaxX(safe)-18; [UIView animateWithDuration:0.2 animations:^{ self.frame=CGRectMake(tx,self.frame.origin.y,self.frame.size.width,self.frame.size.height); self.alpha=0.22; }]; }
     }
 }
 
