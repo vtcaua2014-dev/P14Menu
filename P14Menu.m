@@ -3821,6 +3821,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 + (instancetype)shared;
 - (void)open;
 - (void)close;
+- (void)dismissKeyboard;
 @end
 
 @implementation P14GameStudio
@@ -4137,6 +4138,7 @@ __attribute__((objc_runtime_name("VT14V1_P14Menu")))
 @property (nonatomic, assign) BOOL isBooting;
 @property (nonatomic, assign) NSUInteger iconIdleGeneration;
 - (void)resetIconIdleTimer;
+- (void)hideKillMenu;
 
 @end
 
