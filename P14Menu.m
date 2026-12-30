@@ -458,7 +458,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 @property (nonatomic, strong) UIView *settings;
 @property (nonatomic, strong) UILabel *sizeValueLabel, *roundValueLabel;
 @property (nonatomic, strong) NSTimer *ticker, *dimTimer;
-@property (nonatomic) BOOL rolling, showMS, autoDim;
+@property (nonatomic) BOOL rolling, showMS, autoDim, tucked;
 @property (nonatomic) CFTimeInterval lastTap;
 @property (nonatomic) CGFloat opacity;
 @property (nonatomic, assign) BOOL running;
@@ -776,12 +776,34 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     if (g.state == UIGestureRecognizerStateBegan) {  [self openSettings]; }
 }
 
-- (void)onPan:(UIPanGestureRecognizer *)g {
-    [self wakeClock];
+- (void)restoreFromEdge {
+    if (!self.tucked || !self.container.superview) return;
+    self.tucked = NO;
     UIView *root = self.container.superview;
+    CGFloat hw = CGRectGetWidth(self.container.bounds)/2.0, hh = CGRectGetHeight(self.container.bounds)/2.0;
+    CGPoint center = CGPointMake(CGRectGetMidX(root.bounds), MAX(hh, MIN(CGRectGetMidY(root.bounds), CGRectGetHeight(root.bounds)-hh)));
+    [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self.container.center=center; self.container.alpha=1.0; } completion:nil];
+}
+- (void)onPan:(UIPanGestureRecognizer *)g {
+    UIView *root = self.container.superview;
+    if (!root) return;
+    if (g.state == UIGestureRecognizerStateBegan && self.tucked) { [self restoreFromEdge]; [g setTranslation:CGPointZero inView:root]; return; }
+    [self wakeClock];
     CGPoint t = [g translationInView:root];
-    self.container.center = CGPointMake(self.container.center.x + t.x, self.container.center.y + t.y);
+    CGPoint center = CGPointMake(self.container.center.x+t.x,self.container.center.y+t.y);
+    CGFloat hw=CGRectGetWidth(self.container.bounds)/2.0, hh=CGRectGetHeight(self.container.bounds)/2.0;
+    center.x=MAX(hw,MIN(CGRectGetWidth(root.bounds)-hw,center.x));
+    center.y=MAX(hh,MIN(CGRectGetHeight(root.bounds)-hh,center.y));
+    self.container.center=center;
     [g setTranslation:CGPointZero inView:root];
+    if (g.state==UIGestureRecognizerStateEnded || g.state==UIGestureRecognizerStateCancelled) {
+        BOOL left=center.x<=hw+26.0, right=center.x>=CGRectGetWidth(root.bounds)-hw-26.0;
+        if (left || right) {
+            self.tucked=YES;
+            CGFloat x=left ? 18.0-hw : CGRectGetWidth(root.bounds)-18.0+hw;
+            [UIView animateWithDuration:0.2 animations:^{ self.container.center=CGPointMake(x,center.y); self.container.alpha=0.22; }];
+        }
+    }
 }
 
 #pragma mark Tempo
@@ -1469,6 +1491,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
 @property(nonatomic,strong) NSArray<UIButton *> *controls;
 @property(nonatomic) CGFloat faceOpacity;
 @property (nonatomic, strong) UILabel *label;
+@property (nonatomic, strong) UIVisualEffectView *glassBackground;
 @property (nonatomic, strong) UIButton *modeButton;
 @property (nonatomic, strong) CADisplayLink *link;
 @property (nonatomic, assign) P14DSDigitalState state;
@@ -2198,9 +2221,18 @@ static const CGFloat kP14PipPad = 12.0;
                                                            cs.height + kP14PipPad)];
     [vc.view addSubview:self.holder];
 
-    // Cartão branco
+    // Native Liquid Glass on iOS 26+, adaptive material fallback on earlier iOS.
     self.card = [[UIView alloc] initWithFrame:CGRectMake(0, kP14PipPad, cs.width, cs.height)];
-    self.card.backgroundColor = UIColor.whiteColor;
+    self.card.backgroundColor = UIColor.clearColor;
+    self.card.clipsToBounds = YES;
+    self.glassBackground = [[UIVisualEffectView alloc] initWithEffect:P14AdaptiveGlassEffect(YES)];
+    self.glassBackground.frame = self.card.bounds;
+    self.glassBackground.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.glassBackground.layer.cornerRadius = [self radiusForMode:self.mode];
+    self.glassBackground.layer.cornerCurve = kCACornerCurveContinuous;
+    self.glassBackground.clipsToBounds = YES;
+    self.glassBackground.contentView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
+    [self.card addSubview:self.glassBackground];
     self.card.layer.borderWidth = 0.75;
     self.card.layer.borderColor = [UIColor colorWithWhite:0 alpha:0.12].CGColor;
     self.card.layer.cornerRadius = [self radiusForMode:self.mode];
@@ -2301,6 +2333,7 @@ static const CGFloat kP14PipPad = 12.0;
     self.holder = nil;
     self.card = nil;
     self.label = nil;
+    self.glassBackground = nil;
     self.modeButton = nil;
 }
 
@@ -2348,6 +2381,7 @@ static const CGFloat kP14PipPad = 12.0;
         self.holder.frame = newFrame;
         self.card.frame = CGRectMake(0, kP14PipPad, cs.width, cs.height);
         self.card.layer.cornerRadius = radius;
+        self.glassBackground.layer.cornerRadius = radius;
         self.label.frame = CGRectInset(self.card.bounds, 6, 4);
         self.label.font = font;
         CGRect b = self.holder.superview.bounds;
