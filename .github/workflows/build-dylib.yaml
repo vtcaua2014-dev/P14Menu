@@ -24,13 +24,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate workflow YAML structure
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import yaml
-          workflow = yaml.safe_load(Path(".github/workflows/build-dylib.yaml").read_text())
-          assert isinstance(workflow, dict) and "jobs" in workflow
-          assert {"lint", "device", "simulator"}.issubset(workflow["jobs"])
-          PY
+          ruby -e 'require "yaml"; w = YAML.load_file(".github/workflows/build-dylib.yaml"); abort "missing jobs" unless w.is_a?(Hash) && w["jobs"].is_a?(Hash); abort "missing build jobs" unless %w[lint device simulator].all? { |j| w["jobs"].key?(j) }'
       - name: Validate shell scripts and source inputs
         run: |
           set -euo pipefail
