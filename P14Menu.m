@@ -207,7 +207,7 @@ static void P14HideTimerStatusBar(UIView *root) {
     if (!root) return;
     UIView *cover = [root viewWithTag:0x50313453];
     if (!cover) {
-        CGFloat height = MAX(44.0, root.safeAreaInsets.top + 4.0);
+        CGFloat height = MAX(64.0, root.safeAreaInsets.top + 4.0);
         cover = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(root.bounds), height)];
         cover.tag = 0x50313453;
         cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleBottomMargin;
@@ -1314,7 +1314,9 @@ forControlEvents:UIControlEventTouchUpInside];
 }
 
 - (void)onCardDoubleTap:(UITapGestureRecognizer *)gesture {
-    if (gesture.state == UIGestureRecognizerStateRecognized) [self onReset];
+    if (gesture.state == UIGestureRecognizerStateRecognized) {
+        if (self.tucked) [self restoreFromEdge]; else [self onReset];
+    }
 }
 
 - (void)onPlay {
