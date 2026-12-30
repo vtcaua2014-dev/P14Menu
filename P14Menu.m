@@ -1520,6 +1520,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
 @property (nonatomic, assign) CFTimeInterval startTime;
 @property (nonatomic, assign) CFTimeInterval accumulated;
 @property (nonatomic, assign) CGFloat boxScale;
+@property (nonatomic, assign) BOOL tucked;
 - (void)applyModeAnimated:(BOOL)animated;
 - (void)clampAnimated:(BOOL)animated;
 @end
@@ -1796,6 +1797,7 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
 
 // 1º toque inicia, 2º pausa, 3º reinicia
 - (void)onTap:(UITapGestureRecognizer *)g {
+    if (self.tucked) { [self restoreFromEdge]; return; }
     UIImpactFeedbackGenerator *h =
         [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [h impactOccurred];
@@ -1808,16 +1810,21 @@ __attribute__((objc_runtime_name("VT14V1_P14DSDigitalView")))
 
 - (void)onResetTap:(UITapGestureRecognizer *)g { [self reset]; }
 
+- (void)restoreFromEdge {
+    if(!self.tucked || !self.superview) return;
+    self.tucked=NO; UIView *host=self.superview;
+    CGPoint center=CGPointMake(CGRectGetMidX(host.bounds),MAX(self.frame.size.height/2,MIN(CGRectGetMidY(host.bounds),CGRectGetHeight(host.bounds)-self.frame.size.height/2)));
+    [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self.center=center; self.alpha=1.0; } completion:^(BOOL done){ [self savePosition]; }];
+}
 - (void)onPan:(UIPanGestureRecognizer *)g {
-    UIView *host = self.superview;
-    if (!host) return;
-    CGPoint t = [g translationInView:host];
-    self.center = CGPointMake(self.center.x + t.x, self.center.y + t.y);
-    [g setTranslation:CGPointZero inView:host];
-
-    if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
-        [self clampAnimated:YES];
-        [self savePosition];
+    UIView *host=self.superview; if(!host) return;
+    if(g.state==UIGestureRecognizerStateBegan && self.tucked){ [self restoreFromEdge]; [g setTranslation:CGPointZero inView:host]; return; }
+    CGPoint t=[g translationInView:host]; self.center=CGPointMake(self.center.x+t.x,self.center.y+t.y); [g setTranslation:CGPointZero inView:host];
+    if(g.state==UIGestureRecognizerStateEnded || g.state==UIGestureRecognizerStateCancelled){
+        CGRect safe=UIEdgeInsetsInsetRect(host.bounds,host.safeAreaInsets);
+        BOOL left=CGRectGetMinX(self.frame)<=CGRectGetMinX(safe)+24, right=CGRectGetMaxX(self.frame)>=CGRectGetMaxX(safe)-24;
+        if(left||right){ self.tucked=YES; CGFloat x=left?CGRectGetMinX(safe)+18-CGRectGetWidth(self.frame):CGRectGetMaxX(safe)-18; [UIView animateWithDuration:0.2 animations:^{ self.frame=CGRectMake(x,self.frame.origin.y,self.frame.size.width,self.frame.size.height); self.alpha=0.22; }]; }
+        else [self clampAnimated:YES]; [self savePosition];
     }
 }
 
