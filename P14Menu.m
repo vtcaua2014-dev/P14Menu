@@ -324,6 +324,66 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
     return table;
 }
 
+#pragma mark - Game Studio render settings bridge
+
+static UIView *P14FindRenderView(UIView *view) {
+    if (!view) return nil;
+    if ([view.layer isKindOfClass:CAMetalLayer.class]) return view;
+    UIView *best = nil;
+    CGFloat bestArea = 0;
+    for (UIView *child in view.subviews) {
+        UIView *candidate = P14FindRenderView(child);
+        if (!candidate) continue;
+        CGFloat area = CGRectGetWidth(candidate.bounds) * CGRectGetHeight(candidate.bounds);
+        if (area > bestArea) { best = candidate; bestArea = area; }
+    }
+    return best;
+}
+
+static void P14ApplyGameDisplaySettings(void) {
+    UIWindow *host = nil;
+    UIApplication *app = UIApplication.sharedApplication;
+    UIWindow *key = app.keyWindow;
+    if (key && ![P14EmbeddedWindows() containsObject:key] && key.windowLevel <= UIWindowLevelNormal) host = key;
+    if (!host) {
+        for (UIWindow *candidate in P14AllWindows()) {
+            if (candidate.hidden || candidate.alpha < 0.01 || candidate.windowLevel > UIWindowLevelNormal ||
+                [P14EmbeddedWindows() containsObject:candidate] || !candidate.rootViewController) continue;
+            host = candidate;
+            if (candidate.isKeyWindow) break;
+        }
+    }
+    UIView *render = P14FindRenderView(host.rootViewController.view);
+    if (!render) {
+        NSLog(@"[P14Menu Game Studio] No CAMetalLayer renderer found; display profile saved for compatible host integrations.");
+        return;
+    }
+
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSInteger quality = [d integerForKey:@"VT14.Game.Quality"];
+    CGFloat scale = UIScreen.mainScreen.scale * (quality == 0 ? 0.75 : 1.0);
+    render.contentScaleFactor = scale;
+    render.layer.contentsScale = scale;
+
+    NSInteger resolution = [d integerForKey:@"VT14.Game.Resolution"];
+    CGSize drawable = CGSizeMake(CGRectGetWidth(render.bounds) * scale, CGRectGetHeight(render.bounds) * scale);
+    if (resolution == 1) {
+        BOOL landscape = drawable.width > drawable.height;
+        CGFloat aspect = landscape ? (4.0/3.0) : (3.0/4.0);
+        drawable.width = drawable.height * aspect;
+    } else if (resolution == 2) drawable = CGSizeMake(150,1080);
+    else if (resolution == 3) drawable = CGSizeMake(100,180);
+    else if (resolution == 4) drawable = CGSizeMake(60,1080);
+    if ([render.layer isKindOfClass:CAMetalLayer.class]) {
+        CAMetalLayer *metal = (CAMetalLayer *)render.layer;
+        metal.drawableSize = CGSizeMake(MAX(1, drawable.width), MAX(1, drawable.height));
+    }
+
+    CGFloat stretch = MAX(0, MIN(100, [d floatForKey:@"VT14.Game.Stretch"]));
+    render.transform = CGAffineTransformMakeScale(1.0 + stretch/100.0, 1.0);
+    [render setNeedsLayout];
+}
+
 #pragma mark - Módulo embutido: Chrono (ex-FZxc)
 
 #pragma mark - Caixinha (pill) com digitos
@@ -4022,7 +4082,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     // The host game must expose a rendering hook to change its internal quality.
     // Persist the selected profile for compatible integrations; do not claim a
     // visual change when the host renderer has no supported control surface.
-    NSLog(@"[P14Menu Game Studio] Quality profile %@ selected; host-renderer support is required for live changes.", s.selectedSegmentIndex == 0 ? @"LOW" : @"HIGH");
+    P14ApplyGameDisplaySettings();
 }
 - (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; }
 - (void)maxFPSChanged:(UISwitch *)s {
@@ -4034,8 +4094,8 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     UIViewController *host=self.messageField.window.rootViewController;
     if(host && !host.presentedViewController) [host presentViewController:a animated:YES completion:nil];
 }
-- (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; }
-- (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; }
+- (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; P14ApplyGameDisplaySettings(); }
+- (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; P14ApplyGameDisplaySettings(); }
 - (void)textChanged:(UITextField *)f { if(f.text.length>200) f.text=[f.text substringToIndex:200]; [NSUserDefaults.standardUserDefaults setObject:f.text?:@"" forKey:@"VT14.Game.Text"]; }
 - (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
 - (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
