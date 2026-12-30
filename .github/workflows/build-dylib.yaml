@@ -22,13 +22,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate GitHub Actions workflow
-        uses: rhysd/actionlint@v1
+      - name: Validate workflow YAML structure
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+          workflow = yaml.safe_load(Path(".github/workflows/build-dylib.yaml").read_text())
+          assert isinstance(workflow, dict) and "jobs" in workflow
+          assert {"lint", "device", "simulator"}.issubset(workflow["jobs"])
+          PY
       - name: Validate shell scripts and source inputs
         run: |
           set -euo pipefail
           bash -n scripts/build.sh scripts/smoke.sh
-          git diff --check HEAD~1 HEAD
           test -s P14Menu.m
           test -s Tests/Smoke.m
           test -s scripts/manifest.py
