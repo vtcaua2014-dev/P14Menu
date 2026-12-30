@@ -3877,7 +3877,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     UIButton *show=[UIButton buttonWithType:UIButtonTypeSystem]; show.frame=CGRectMake(14,y,286,36); [show setTitle:@"Mostrar / atualizar texto no jogo" forState:UIControlStateNormal]; [show setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; show.backgroundColor=P14Accent(); show.layer.cornerRadius=9; [show addTarget:self action:@selector(showText) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:show]; y+=46;
     [self label:@"MEDIA CENTER" y:y parent:parent]; y+=28;
     UISegmentedControl *provider=[self segments:@[@"SoundCloud",@"Spotify",@"YouTube"] y:y parent:parent action:@selector(providerChanged:)]; provider.tag=88; provider.selectedSegmentIndex=[d integerForKey:@"VT14.Game.MediaProvider"]; y+=40;
-    self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)]; self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor; self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole o link da faixa / playlist / vídeo"; self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [parent addSubview:self.soundField]; y+=44;
+    self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(14,y,286,38)]; self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor; self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole o link da faixa / playlist / vídeo"; self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; self.soundField.delegate=self; self.soundField.returnKeyType=UIReturnKeyDone; [parent addSubview:self.soundField]; y+=44;
     UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(14,y,286,36); [play setTitle:@"Carregar player" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSelectedMedia) forControlEvents:UIControlEventTouchUpInside]; [parent addSubview:play]; y+=42;
     UIView *card=[[UIView alloc] initWithFrame:CGRectMake(12,y,290,166)]; card.backgroundColor=UIColor.whiteColor; card.layer.cornerRadius=8; [parent addSubview:card]; self.soundCard=card;
     self.soundPlayer=[[WKWebView alloc] initWithFrame:card.bounds]; self.soundPlayer.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [card addSubview:self.soundPlayer]; y+=176;
@@ -3932,6 +3932,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     [done addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:done];
 
     self.scroll=[[UIScrollView alloc] initWithFrame:CGRectMake(0,48,w,h-58)];
+    self.scroll.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag;
     [card addSubview:self.scroll];
     UIView *content=[[UIView alloc] initWithFrame:CGRectMake(0,0,w,1190)];
     [self.scroll addSubview:content]; self.scroll.contentSize=content.bounds.size;
@@ -3995,7 +3996,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     self.soundField=[[UITextField alloc] initWithFrame:CGRectMake(16,y,258,38)];
     self.soundField.borderStyle=UITextBorderStyleRoundedRect; self.soundField.backgroundColor=UIColor.whiteColor;
     self.soundField.textColor=UIColor.blackColor; self.soundField.placeholder=@"Cole a URL de uma faixa ou playlist";
-    self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; [content addSubview:self.soundField]; y+=44;
+    self.soundField.text=[d stringForKey:@"VT14.Game.SoundURL"]?:@""; self.soundField.delegate=self; self.soundField.returnKeyType=UIReturnKeyDone; [content addSubview:self.soundField]; y+=44;
     UIButton *play=[UIButton buttonWithType:UIButtonTypeSystem]; play.frame=CGRectMake(16,y,258,36);
     [play setTitle:@"Carregar player SoundCloud" forState:UIControlStateNormal]; [play setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     play.backgroundColor=P14Accent(); play.layer.cornerRadius=9; [play addTarget:self action:@selector(loadSoundCloud) forControlEvents:UIControlEventTouchUpInside];
@@ -4036,6 +4037,7 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
 - (void)resolutionChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Resolution"]; }
 - (void)stretchChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Stretch"]; }
 - (void)textChanged:(UITextField *)f { if(f.text.length>200) f.text=[f.text substringToIndex:200]; [NSUserDefaults.standardUserDefaults setObject:f.text?:@"" forKey:@"VT14.Game.Text"]; }
+- (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
 - (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
     return f!=self.messageField || (f.text.length-r.length+s.length)<=200;
 }
