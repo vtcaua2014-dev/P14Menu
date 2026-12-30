@@ -203,6 +203,20 @@ __attribute__((objc_runtime_name("VT14V1_P14Window")))
 
 @end
 
+static void P14HideTimerStatusBar(UIView *root) {
+    if (!root) return;
+    UIView *cover = [root viewWithTag:0x50313453];
+    if (!cover) {
+        CGFloat height = MAX(44.0, root.safeAreaInsets.top + 4.0);
+        cover = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(root.bounds), height)];
+        cover.tag = 0x50313453;
+        cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleBottomMargin;
+        cover.backgroundColor = UIColor.blackColor;
+        cover.userInteractionEnabled = NO;
+        [root addSubview:cover];
+    }
+}
+
 #pragma mark - Módulo
 
 __attribute__((objc_runtime_name("VT14V1_P14Module")))
@@ -511,6 +525,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
     UIViewController *vc = [UIViewController new];
     vc.view.backgroundColor = [UIColor clearColor];
     self.window.rootViewController = vc;
+    P14HideTimerStatusBar(vc.view);
     self.window.hidden = NO;
     [P14EmbeddedWindows() addObject:self.window];
 
@@ -973,6 +988,7 @@ static void P14LiveStart(void) {
     UIViewController *vc = [UIViewController new];
     vc.view.backgroundColor = UIColor.clearColor;
     w.rootViewController = vc;
+    P14HideTimerStatusBar(vc.view);
 
     CGFloat top = MAX(60.0, w.safeAreaInsets.top + 12.0); // abaixo do notch / ilha
     gLiveTimer = [[P14LiveView alloc] initWithFrame:CGRectMake(16, top, P14LiveWidth, P14LiveHeight)];
@@ -1396,6 +1412,7 @@ static void P14FloatStart(void) {
     UIViewController *vc = [[UIViewController alloc] init];
     vc.view.backgroundColor = [UIColor clearColor];
     w.rootViewController = vc;
+    P14HideTimerStatusBar(vc.view);
 
     CGFloat x = (screen.size.width - 264) / 2;
     gFloatCard = [[P14FloatCard alloc] initWithOrigin:CGPointMake(x, 70)];
@@ -1897,6 +1914,7 @@ static void P14DSDigitalStart(void) {
     UIViewController *vc = [[UIViewController alloc] init];
     vc.view.backgroundColor = UIColor.clearColor;
     w.rootViewController = vc;
+    P14HideTimerStatusBar(vc.view);
     w.hidden = NO;
 
     P14DSDigitalView *timer = [[P14DSDigitalView alloc] initWithFrame:CGRectMake(0, 0, 190, 100)];
@@ -2237,6 +2255,7 @@ static const CGFloat kP14PipPad = 12.0;
     UIViewController *vc = [UIViewController new];
     vc.view.backgroundColor = UIColor.clearColor;
     self.window.rootViewController = vc;
+    P14HideTimerStatusBar(vc.view);
     self.window.hidden = NO;
     [P14EmbeddedWindows() addObject:self.window];
 
