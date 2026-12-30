@@ -9,6 +9,7 @@
 #import <Photos/Photos.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CAEAGLLayer.h>
 #import <WebKit/WebKit.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -328,7 +329,7 @@ static NSHashTable<UIWindow *> *P14EmbeddedWindows(void) {
 
 static UIView *P14FindRenderView(UIView *view) {
     if (!view) return nil;
-    if ([view.layer isKindOfClass:CAMetalLayer.class]) return view;
+    if ([view.layer isKindOfClass:CAMetalLayer.class] || [view.layer isKindOfClass:CAEAGLLayer.class]) return view;
     UIView *best = nil;
     CGFloat bestArea = 0;
     for (UIView *child in view.subviews) {
@@ -377,6 +378,10 @@ static void P14ApplyGameDisplaySettings(void) {
     if ([render.layer isKindOfClass:CAMetalLayer.class]) {
         CAMetalLayer *metal = (CAMetalLayer *)render.layer;
         metal.drawableSize = CGSizeMake(MAX(1, drawable.width), MAX(1, drawable.height));
+    } else if ([render.layer isKindOfClass:CAEAGLLayer.class]) {
+        // OpenGL ES hosts (common on older iPhones) use contentsScale to
+        // request the corresponding backing resolution from their renderer.
+        render.layer.contentsScale = scale;
     }
 
     CGFloat stretch = MAX(0, MIN(100, [d floatForKey:@"VT14.Game.Stretch"]));
@@ -3297,7 +3302,10 @@ static void P14AutoBoostSendTap(CGPoint pointInScreen, NSUInteger sequence, uint
         SEL count=P14BoostSetter(touch,@"_setTapCount:",@"setTapCount:");
         if(count) ((void(*)(id,SEL,NSUInteger))objc_msgSend)(touch,count,1);
         if(!P14BoostDeliver(touch,UITouchPhaseBegan,local,identity)) { completion(NO); return; }
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,24*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        // Newer devices can use a shorter contact; two-core/older iPhones get
+        // a little more dwell time so UIKit does not drop the synthetic touch.
+        NSTimeInterval touchDuration = NSProcessInfo.processInfo.activeProcessorCount <= 2 ? 0.024 : 0.016;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(touchDuration*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
             BOOL current=sequence==gAutoBoostSequence;
             BOOL delivered=P14BoostDeliver(touch,current?UITouchPhaseEnded:UITouchPhaseCancelled,local,identity);
             completion(current && delivered);
