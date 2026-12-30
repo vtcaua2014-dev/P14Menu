@@ -692,6 +692,7 @@ __attribute__((objc_runtime_name("VT14V1_P14ChronoOverlay")))
 
 
 - (void)onSingleTap {
+    if (self.tucked) { [self restoreFromEdge]; return; }
     CFTimeInterval now=CACurrentMediaTime();
     BOOL reset=self.lastTap>0 && now-self.lastTap<=0.28;
     self.lastTap=reset?0:now;
@@ -1002,7 +1003,7 @@ static UIVisualEffect *P14AdaptiveGlassEffect(BOOL interactive) {
 }
 
 __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
-@interface P14FloatCard : UIView
+@interface P14FloatCard : UIView <UIGestureRecognizerDelegate>
 @property (nonatomic) BOOL going;
 @property (nonatomic) CFTimeInterval t0;
 @property (nonatomic) CFTimeInterval banked;
@@ -1057,6 +1058,17 @@ __attribute__((objc_runtime_name("VT14V1_P14FloatCard")))
     self.playBtn = [self roundButton:@"" x:63 action:@selector(onPlay)];
     self.resetBtn = [self roundButton:@"" x:113 action:@selector(onReset)];
     [self.resetBtn setImage:[UIImage systemImageNamed:@"arrow.counterclockwise"] forState:UIControlStateNormal];
+    UITapGestureRecognizer *singleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onCardSingleTap:)];
+    singleTap.numberOfTapsRequired = 1;
+    singleTap.cancelsTouchesInView = NO;
+    singleTap.delegate = self;
+    UITapGestureRecognizer *doubleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onCardDoubleTap:)];
+    doubleTap.numberOfTapsRequired = 2;
+    doubleTap.cancelsTouchesInView = NO;
+    doubleTap.delegate = self;
+    [singleTap requireGestureRecognizerToFail:doubleTap];
+    [self addGestureRecognizer:singleTap];
+    [self addGestureRecognizer:doubleTap];
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     [d registerDefaults:@{@"VT14.Float.Ink":@0,@"VT14.Float.Scale":@1,@"VT14.Float.Opacity":@1,@"VT14.Float.Milliseconds":@NO}];
     self.tint = MAX(0,[d integerForKey:@"VT14.Float.Ink"]);
@@ -1172,6 +1184,18 @@ forControlEvents:UIControlEventTouchUpInside];
         return self.banked + (CACurrentMediaTime() - self.t0);
     }
     return self.banked;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
+    return ![touch.view isKindOfClass:UIControl.class];
+}
+
+- (void)onCardSingleTap:(UITapGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateRecognized) [self onPlay];
+}
+
+- (void)onCardDoubleTap:(UITapGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateRecognized) [self onReset];
 }
 
 - (void)onPlay {
@@ -2031,6 +2055,7 @@ __attribute__((objc_runtime_name("VT14V1_P14PipFloat")))
 @property (nonatomic) CFTimeInterval lastTap;
 @property (nonatomic, assign) CFTimeInterval startTime;
 @property (nonatomic, assign) CFTimeInterval accumulated;
+@property (nonatomic, assign) BOOL tucked;
 + (instancetype)shared;
 - (void)setup;
 @end
@@ -2120,6 +2145,9 @@ static const CGFloat kP14PipPad = 12.0;
     self.card.layer.shadowRadius = 6;
     self.card.layer.shadowOffset = CGSizeMake(0, 2);
     [self.holder addSubview:self.card];
+    UITapGestureRecognizer *edgeTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(restoreFromEdge)];
+    edgeTap.cancelsTouchesInView = NO;
+    [self.holder addGestureRecognizer:edgeTap];
 
     // Texto
     self.label = [[UILabel alloc] initWithFrame:CGRectInset(self.card.bounds, 6, 4)];
@@ -2284,19 +2312,51 @@ static const CGFloat kP14PipPad = 12.0;
 }
 
 - (void)onDoubleTap {
-    
     [self reset];
+}
+
+- (void)restoreFromEdge {
+    if (!self.tucked || !self.window) return;
+    self.tucked = NO;
+    UIView *root = self.window.rootViewController.view;
+    CGFloat halfW = CGRectGetWidth(self.holder.bounds) / 2.0;
+    CGFloat halfH = CGRectGetHeight(self.holder.bounds) / 2.0;
+    CGPoint center = CGPointMake(CGRectGetMidX(root.bounds), MAX(halfH, MIN(CGRectGetMidY(root.bounds), CGRectGetHeight(root.bounds)-halfH)));
+    [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self.holder.center = center;
+        self.holder.alpha = 1.0;
+    } completion:nil];
 }
 
 - (void)onPan:(UIPanGestureRecognizer *)g {
     UIView *root = self.window.rootViewController.view;
+    if (!root) return;
+    if (g.state == UIGestureRecognizerStateBegan && self.tucked) {
+        [self restoreFromEdge];
+        [g setTranslation:CGPointZero inView:root];
+        return;
+    }
     CGPoint t = [g translationInView:root];
     CGPoint c = CGPointMake(self.holder.center.x + t.x, self.holder.center.y + t.y);
     CGSize b = root.bounds.size;
-    c.x = MAX(self.holder.bounds.size.width / 2.0, MIN(b.width - self.holder.bounds.size.width / 2.0, c.x));
-    c.y = MAX(self.holder.bounds.size.height / 2.0, MIN(b.height - self.holder.bounds.size.height / 2.0, c.y));
+    CGFloat halfW = self.holder.bounds.size.width / 2.0;
+    CGFloat halfH = self.holder.bounds.size.height / 2.0;
+    c.x = MAX(halfW, MIN(b.width - halfW, c.x));
+    c.y = MAX(halfH, MIN(b.height - halfH, c.y));
     self.holder.center = c;
     [g setTranslation:CGPointZero inView:root];
+    if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
+        BOOL left = c.x <= halfW + 28.0;
+        BOOL right = c.x >= b.width - halfW - 28.0;
+        if (left || right) {
+            self.tucked = YES;
+            CGFloat tuckedX = left ? 18.0-halfW : b.width-18.0+halfW;
+            [UIView animateWithDuration:0.20 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+                self.holder.center = CGPointMake(tuckedX, MAX(halfH, MIN(c.y, b.height-halfH)));
+                self.holder.alpha = 0.18;
+            } completion:nil];
+        }
+    }
 }
 
 @end
@@ -3946,15 +4006,27 @@ __attribute__((objc_runtime_name("VT14V1_P14GameStudio")))
     content.frame=CGRectMake(0,0,w,y+12); self.scroll.contentSize=content.bounds.size;
     [self applyTextStyle];
 }
+- (void)dismissKeyboard {
+    [self.messageField resignFirstResponder];
+    [self.soundField resignFirstResponder];
+    [self.window.rootViewController.view endEditing:YES];
+}
 - (void)close {
+    [self dismissKeyboard];
     [self.window resignKeyWindow]; self.window.hidden=YES; self.window.rootViewController=nil; self.window=nil;
 }
-- (void)qualityChanged:(UISegmentedControl *)s { [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"]; }
+- (void)qualityChanged:(UISegmentedControl *)s {
+    [NSUserDefaults.standardUserDefaults setInteger:s.selectedSegmentIndex forKey:@"VT14.Game.Quality"];
+    // The host game must expose a rendering hook to change its internal quality.
+    // Persist the selected profile for compatible integrations; do not claim a
+    // visual change when the host renderer has no supported control surface.
+    NSLog(@"[P14Menu Game Studio] Quality profile %@ selected; host-renderer support is required for live changes.", s.selectedSegmentIndex == 0 ? @"LOW" : @"HIGH");
+}
 - (void)saturationChanged:(UISlider *)s { [NSUserDefaults.standardUserDefaults setFloat:s.value forKey:@"VT14.Game.Saturation"]; }
 - (void)maxFPSChanged:(UISwitch *)s {
     [NSUserDefaults.standardUserDefaults setBool:s.on forKey:@"VT14.Game.MaxFPS"];
     NSInteger hz=UIScreen.mainScreen.maximumFramesPerSecond;
-    NSString *msg=s.on?(hz>=120?@"Solicitação de 120 Hz salva. O jogo precisa aceitar ProMotion.":@"Este dispositivo/tela informa limite inferior a 120 Hz."):@"Limite máximo desativado.";
+    NSString *msg=s.on?(hz>=120?@"O overlay solicita até 120 Hz quando a tela e o iOS permitem. A taxa do jogo continua sob controle do app/ProMotion.":@"Este dispositivo/tela informa limite inferior a 120 Hz."):@"Solicitação de alta atualização desativada.";
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Performance" message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     UIViewController *host=self.messageField.window.rootViewController;
@@ -4069,13 +4141,14 @@ __attribute__((objc_runtime_name("VT14V1_P14Menu")))
 @end
 
 static P14Menu *gMenu;
+static BOOL gMenuKilled = NO;
 
 @implementation P14Menu
 
 #pragma mark Inicialização
 
 + (void)bootAttempt:(NSInteger)attempt {
-    if (gMenu || attempt > 120) {
+    if (gMenu || gMenuKilled || attempt > 120) {
         return;
     }
 
@@ -4179,6 +4252,16 @@ static P14Menu *gMenu;
 
     [self buildIcon];
     [self buildPanel];
+    UIButton *hideKill = [UIButton buttonWithType:UIButtonTypeSystem];
+    hideKill.frame = CGRectMake(MAX(8, self.view.bounds.size.width-92), MAX(8, self.view.bounds.size.height-48), 84, 32);
+    hideKill.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
+    hideKill.backgroundColor = [UIColor colorWithRed:0.72 green:0.12 blue:0.20 alpha:0.92];
+    hideKill.layer.cornerRadius = 9;
+    hideKill.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    [hideKill setTitle:@"Hide / Kill" forState:UIControlStateNormal];
+    [hideKill setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [hideKill addTarget:self action:@selector(hideKillMenu) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:hideKill];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -4348,6 +4431,10 @@ static P14Menu *gMenu;
 
 - (void)tapIcon {
     [self resetIconIdleTimer];
+    if (self.panelVisible) {
+        [self.view endEditing:YES];
+        [[P14GameStudio shared] dismissKeyboard];
+    }
     self.panelVisible = !self.panelVisible;
 
     [self updatePanelVisibilityAnimated:YES];
@@ -4502,6 +4589,18 @@ static P14Menu *gMenu;
     [self.languageButton setTitle:[NSString stringWithFormat:@"%@ · %@",P14T(@"Idioma"),P14LanguageNames()[sender.tag]] forState:UIControlStateNormal];
     [self refreshButtons];
 }
+- (void)hideKillMenu {
+    gMenuKilled = YES;
+    self.iconIdleGeneration++;
+    [self.view endEditing:YES];
+    [[P14GameStudio shared] dismissKeyboard];
+    // Only the menu window is removed. Independent timer/tool overlays remain alive.
+    self.window.hidden = YES;
+    self.window.rootViewController = nil;
+    self.window = nil;
+    gMenu = nil;
+}
+
 - (void)openDiscord {
     NSURL *url=[NSURL URLWithString:@"https://discord.gg/8rrymDSh3s"];
     if(url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
