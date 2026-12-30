@@ -15,6 +15,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lint:
+    name: Validate workflow and build scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate GitHub Actions workflow
+        uses: rhysd/actionlint@v1
+      - name: Validate shell scripts
+        run: |
+          set -euo pipefail
+          bash -n scripts/build.sh scripts/smoke.sh
   device:
     name: Build iOS device dylib
     runs-on: macos-15
